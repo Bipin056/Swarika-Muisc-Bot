@@ -3,14 +3,14 @@
    Color Palette: Deep Obsidian, Electric Rose, Vivid Violet, Neon Cyan
    ========================================================================== */
 
-@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&family=Outfit:wght@400;600;700;800&display=swap');
 
 :root {
-  --bg-primary: #07090e;
-  --bg-secondary: #0d111a;
-  --bg-card: rgba(18, 24, 38, 0.7);
-  --bg-card-hover: rgba(26, 34, 52, 0.85);
-  --border-subtle: rgba(255, 255, 255, 0.08);
+  --bg-primary: #050505;
+  --bg-secondary: #0a0a0c;
+  --bg-card: rgba(255, 255, 255, 0.04);
+  --bg-card-hover: rgba(255, 255, 255, 0.07);
+  --border-subtle: rgba(255, 255, 255, 0.10);
   --border-glow: rgba(236, 72, 153, 0.35);
 
   --accent-pink: #ec4899;
@@ -50,23 +50,24 @@
 }
 
 body {
-  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: 'Montserrat', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   background-color: var(--bg-primary);
   color: var(--text-main);
   line-height: 1.6;
   min-height: 100vh;
+  padding-top: 84px;
   overflow-x: hidden;
-  background-image: 
-    radial-gradient(circle at 15% 10%, rgba(236, 72, 153, 0.12) 0%, transparent 40%),
-    radial-gradient(circle at 85% 25%, rgba(139, 92, 246, 0.12) 0%, transparent 45%),
-    radial-gradient(circle at 50% 80%, rgba(6, 182, 212, 0.08) 0%, transparent 50%);
+  background-image:
+    radial-gradient(circle at 12% 18%, rgba(219, 39, 119, 0.18) 0%, transparent 42%),
+    radial-gradient(circle at 50% 42%, rgba(244, 114, 182, 0.10) 0%, transparent 48%),
+    radial-gradient(circle at 86% 78%, rgba(168, 85, 247, 0.16) 0%, transparent 44%);
   background-attachment: fixed;
 }
 
 h1, h2, h3, h4, h5, h6 {
-  font-family: 'Outfit', sans-serif;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-family: 'Montserrat', 'Outfit', sans-serif;
+  font-weight: 800;
+  letter-spacing: -0.025em;
   color: #ffffff;
 }
 
@@ -81,26 +82,33 @@ a {
    ========================================================================== */
 
 .navbar {
-  position: sticky;
+  position: fixed;
   top: 0;
+  left: 0;
+  right: 0;
   z-index: 1000;
-  background: rgba(7, 9, 14, 0.82);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border-bottom: 1px solid var(--border-subtle);
-  height: 72px;
+  background: transparent;
+  padding: 16px 18px;
   display: flex;
-  align-items: center;
+  justify-content: center;
+  pointer-events: none;
 }
 
 .nav-container {
+  pointer-events: auto;
   width: 100%;
-  max-width: 1280px;
+  max-width: 1040px;
   margin: 0 auto;
-  padding: 0 24px;
+  padding: 10px 22px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.05);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.10);
   display: flex;
   justify-content: space-between;
   align-items: center;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45);
 }
 
 .nav-logo {
@@ -1364,4 +1372,243 @@ a {
   .discord-profile-body {
     padding: 10px 14px 16px;
   }
+}
+
+
+/* ==========================================================================
+   Diva-Inspired Landing System (Marquees, Discord Mockup, Glass Pills)
+   ========================================================================== */
+
+.btn-pink-glass {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 26px;
+  border-radius: 9999px;
+  font-weight: 600;
+  font-size: 0.95rem;
+  background: rgba(236, 72, 153, 0.20);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(236, 72, 153, 0.35);
+  color: #f472b6;
+  transition: all 0.25s ease;
+}
+
+.btn-pink-glass:hover {
+  background: rgba(236, 72, 153, 0.30);
+  border-color: #f472b6;
+  color: #ffffff;
+  box-shadow: 0 8px 32px rgba(236, 72, 153, 0.32);
+  transform: translateY(-2px);
+}
+
+.btn-dark-glass {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 26px;
+  border-radius: 9999px;
+  font-weight: 600;
+  font-size: 0.95rem;
+  background: rgba(255, 255, 255, 0.05);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #e2e8f0;
+  transition: all 0.25s ease;
+}
+
+.btn-dark-glass:hover {
+  background: rgba(255, 255, 255, 0.10);
+  border-color: rgba(255, 255, 255, 0.24);
+  color: #ffffff;
+  transform: translateY(-2px);
+}
+
+@keyframes marquee {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
+.marquee-wrap {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  mask-image: linear-gradient(to right, transparent, black 10%, black 90%, transparent);
+  -webkit-mask-image: linear-gradient(to right, transparent, black 10%, black 90%, transparent);
+}
+
+.marquee-track {
+  display: flex;
+  gap: 16px;
+  width: max-content;
+  animation: marquee 34s linear infinite;
+}
+
+.marquee-track:hover {
+  animation-play-state: paused;
+}
+
+.server-pill-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 18px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  backdrop-filter: blur(12px);
+  min-width: 220px;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.server-pill-card:hover {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(236, 72, 153, 0.35);
+}
+
+.server-pill-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #f472b6, #db2777);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  color: #fff;
+  font-size: 0.9rem;
+  flex-shrink: 0;
+}
+
+.source-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 22px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  color: #e2e8f0;
+  font-weight: 600;
+  font-size: 0.95rem;
+  white-space: nowrap;
+  transition: all 0.2s ease;
+}
+
+.source-pill:hover {
+  border-color: rgba(236, 72, 153, 0.4);
+  background: rgba(236, 72, 153, 0.08);
+  color: #fff;
+}
+
+/* Alternating Feature Rows */
+.diva-feature-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 48px;
+  align-items: center;
+  margin-bottom: 88px;
+}
+
+@media (max-width: 860px) {
+  .diva-feature-row {
+    grid-template-columns: 1fr;
+    gap: 28px;
+    margin-bottom: 56px;
+  }
+}
+
+.diva-feature-visual {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  border-radius: 24px;
+  padding: 28px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  position: relative;
+  overflow: hidden;
+}
+
+.diva-feature-visual::before {
+  content: '';
+  position: absolute;
+  top: -60px;
+  right: -60px;
+  width: 180px;
+  height: 180px;
+  background: radial-gradient(circle, rgba(236, 72, 153, 0.18) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+/* Authentic Discord Message Mockup */
+.discord-mock {
+  background: #1e1f22;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 14px;
+  padding: 18px;
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+  color: #dbdee1;
+}
+
+.discord-msg-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.discord-app-tag {
+  background: #5865f2;
+  color: #ffffff;
+  font-size: 0.65rem;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 4px;
+  text-transform: uppercase;
+}
+
+.discord-embed-v2 {
+  background: #2b2d31;
+  border-left: 4px solid #ec4899;
+  border-radius: 8px;
+  padding: 14px;
+  margin-bottom: 12px;
+}
+
+.discord-btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.discord-btn {
+  padding: 6px 12px;
+  border-radius: 5px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  border: none;
+  cursor: default;
+  color: #f2f3f5;
+  background: #4e5058;
+}
+
+.discord-btn.blurple {
+  background: #5865f2;
+}
+
+.discord-btn.success {
+  background: #1f8b4c;
+}
+
+.cta-banner {
+  background: linear-gradient(135deg, rgba(236, 72, 153, 0.14) 0%, rgba(139, 92, 246, 0.10) 50%, rgba(255, 255, 255, 0.03) 100%);
+  border: 1px solid rgba(236, 72, 153, 0.28);
+  border-radius: 28px;
+  padding: 56px 32px;
+  text-align: center;
+  position: relative;
+  overflow: hidden;
 }
