@@ -1,175 +1,95 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Swarika — Terms of Service</title>
-    <meta name="description" content="Terms of Service for Swarika Discord Music Bot. Understand your rights, acceptable use, and service policies.">
-    <link rel="canonical" href="https://swarika.app/terms">
+    <title>Terms of Service — Swarika</title>
     <link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
-
-    <!-- Navigation Bar -->
     <nav class="navbar">
         <div class="nav-container">
             <a href="/" class="nav-logo">
-                <div class="logo-badge">🎵</div>
+                <img src="/img/swarika-avatar.jpg" alt="Swarika" style="width:32px; height:32px; border-radius:50%; object-fit:cover; border:2px solid rgba(236,72,153,0.7);" onerror="this.style.display='none'" />
                 <span>Swarika<span style="color:var(--accent-pink);">.</span></span>
             </a>
             <ul class="nav-links">
-                <li><a href="/">Home</a></li>
-                <li><a href="/features">Features</a></li>
                 <li><a href="/commands">Commands</a></li>
+                <li><a href="/status">Status</a></li>
+                <li><a href="/features">Features</a></li>
                 <li><a href="/team">Team</a></li>
                 <li><a href="/docs">Docs</a></li>
-                <li><a href="/status">Status</a></li>
             </ul>
             <div class="nav-actions">
-                <a href="https://discord.gg/HmF4ysfae4" target="_blank" rel="noopener noreferrer" class="btn btn-secondary" style="padding: 8px 16px; font-size: 0.9rem;">
-                    Support Server ↗
-                </a>
-                <div id="userNav">
-                    <a href="/auth/discord" class="btn btn-primary" style="padding: 8px 18px; font-size: 0.9rem;">
-                        Login with Discord
-                    </a>
-                </div>
+                <a href="/invite" target="_blank" rel="noopener noreferrer" class="btn-pink-glass" style="padding: 8px 16px; font-size: 0.85rem;">Add to Discord</a>
+                <div id="userNav"><a href="/auth/discord" class="btn-dark-glass" style="padding: 8px 16px; font-size: 0.85rem;">Login</a></div>
                 <button class="nav-hamburger" id="navHamburger" aria-label="Toggle Navigation">☰</button>
             </div>
         </div>
     </nav>
 
-    <!-- Mobile Drawer -->
     <div class="mobile-drawer" id="mobileDrawer">
         <ul class="mobile-nav-links">
             <li><a href="/">Home</a></li>
-            <li><a href="/features">Features</a></li>
             <li><a href="/commands">Commands</a></li>
+            <li><a href="/status">Status</a></li>
+            <li><a href="/features">Features</a></li>
             <li><a href="/team">Team</a></li>
-            <li><a href="/docs">Documentation</a></li>
-            <li><a href="/status">System Status</a></li>
-            <li><a href="/premium">Premium Information</a></li>
+            <li><a href="/docs">Docs</a></li>
         </ul>
-        <div style="height: 1px; background: var(--border-subtle); margin: 8px 0;"></div>
-        <div id="mobileUserNav">
-            <a href="/auth/discord" class="btn btn-primary" style="width:100%;">Login with Discord</a>
-        </div>
-        <a href="/invite" target="_blank" class="btn btn-secondary" style="width:100%;">➕ Add to Discord</a>
-        <a href="https://discord.gg/HmF4ysfae4" target="_blank" class="btn btn-outline" style="width:100%;">💬 Support Server</a>
+        <div style="height:1px; background:var(--border-subtle); margin:8px 0;"></div>
+        <div id="mobileUserNav"><a href="/auth/discord" class="btn btn-primary" style="width:100%;">Login</a></div>
+        <a href="/invite" target="_blank" class="btn-pink-glass" style="width:100%;">Add to Discord</a>
     </div>
 
-    <!-- Header -->
-    <header class="hero" style="padding-bottom: 20px;">
-        <span class="badge badge-brand">Legal & Governance</span>
-        <h1>Terms of <span class="gradient-text">Service</span></h1>
-        <p>Clear and transparent rules governing the usage of Swarika.</p>
-    </header>
+    <div class="container" style="max-width: 900px; padding-top: 40px;">
+        <div class="card">
+            <h1 style="font-size: 2.2rem; margin-bottom: 8px;">Terms of Service</h1>
+            <p style="color: var(--accent-pink); font-size: 0.86rem; font-weight: 600; margin-bottom: 24px;">Last updated: 2026-12-07</p>
 
-    <div class="container" style="max-width: 900px; margin-bottom: 80px;">
-        <div class="card" style="line-height: 1.7; color: var(--text-muted); display: flex; flex-direction: column; gap: 24px;">
-            <div>
-                <p style="font-size: 0.9rem; color: var(--text-dim); margin-bottom: 12px;">Last updated: October 2, 2025</p>
-                <p>
-                    These Terms of Service ("Terms") govern your use of the Swarika Discord bot ("the Bot") and related web portals. By inviting, installing, or using the Bot on your Discord server, you agree to these Terms. If you do not agree, please remove the Bot from your server.
-                </p>
-            </div>
+            <h3 style="margin: 18px 0 8px;">1. Acceptance of Terms</h3>
+            <p style="color: var(--text-muted); font-size: 0.94rem;">By inviting Swarika to a Discord server or signing in to the web dashboard, you agree to these Terms of Service, Discord's Terms of Service, and Discord's Community Guidelines.</p>
 
-            <div>
-                <h2 style="font-size: 1.4rem; color: #fff; margin-bottom: 12px;">1. Eligibility and Discord Compliance</h2>
-                <p>
-                    You must comply with Discord's Terms of Service and Community Guidelines to use Swarika. By authorizing the Bot, you confirm that you possess the necessary administrative permissions on the Discord servers where it is installed.
-                </p>
-            </div>
+            <h3 style="margin: 18px 0 8px;">2. Acceptable Use</h3>
+            <p style="color: var(--text-muted); font-size: 0.94rem;">You may not use Swarika to spam commands, abuse audio streaming, attempt unauthorized access to administrative or guild controls, or bypass rate limits. Violations may result in user or server blacklisting.</p>
 
-            <div>
-                <h2 style="font-size: 1.4rem; color: #fff; margin-bottom: 12px;">2. Bot Functionality</h2>
-                <p>
-                    Swarika provides music playback and queue management from supported audio providers (including YouTube, SoundCloud, Spotify metadata matching, and direct audio streams). Features are subject to continuous improvements and updates.
-                </p>
-            </div>
+            <h3 style="margin: 18px 0 8px;">3. Service Availability</h3>
+            <p style="color: var(--text-muted); font-size: 0.94rem;">Swarika is provided on an "as-is" and "as-available" basis. Audio playback relies on external platforms and Lavalink nodes, and uninterrupted uptime is not guaranteed.</p>
 
-            <div>
-                <h2 style="font-size: 1.4rem; color: #fff; margin-bottom: 12px;">3. Proper Use and Restrictions</h2>
-                <p>You agree not to use Swarika for any unlawful, abusive, or disruptive activity, including:</p>
-                <ul style="margin-left: 20px; display: flex; flex-direction: column; gap: 8px; margin-top: 8px;">
-                    <li>Attempting to exploit, DDoS, or overload the Bot's audio nodes or Discord API endpoints.</li>
-                    <li>Circumventing licensing, rate limits, or audio stream security controls.</li>
-                    <li>Harassing members or interfering with another community's enjoyment of the audio experience.</li>
-                </ul>
-            </div>
-
-            <div>
-                <h2 style="font-size: 1.4rem; color: #fff; margin-bottom: 12px;">4. Premium Services</h2>
-                <p>
-                    Swarika Premium (including 24/7 Voice persistence, Guild Custom Branding, and Server No-Prefix) is acquired exclusively via our official Discord Support Server. Online payments are never collected directly on this website. Entitlements are tied to the recipient's Discord account or guild.
-                </p>
-            </div>
-
-            <div>
-                <h2 style="font-size: 1.4rem; color: #fff; margin-bottom: 12px;">5. Availability and Disclaimers</h2>
-                <p>
-                    Swarika is provided on an "as is" and "as available" basis. While we strive for near-100% voice node stability, planned maintenance or third-party API disruptions may occur.
-                </p>
-            </div>
-
-            <div>
-                <h2 style="font-size: 1.4rem; color: #fff; margin-bottom: 12px;">6. Support & Inquiries</h2>
-                <p>
-                    For inquiries, feedback, or assistance, visit our official community:
-                </p>
-                <div style="margin-top: 16px;">
-                    <a href="https://discord.gg/HmF4ysfae4" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">
-                        Official Support Server ↗
-                    </a>
-                </div>
-            </div>
+            <h3 style="margin: 18px 0 8px;">4. Contact</h3>
+            <p style="color: var(--text-muted); font-size: 0.94rem;">Questions or appeals can be sent to <a href="mailto:bipin29072008@gmail.com" style="color:var(--accent-pink);">bipin29072008@gmail.com</a> or via our <a href="https://discord.gg/HmF4ysfae4" target="_blank" rel="noopener noreferrer" style="color:var(--accent-pink);">Discord community</a>.</p>
         </div>
     </div>
 
-    <!-- Footer -->
     <footer class="footer">
         <div class="footer-container">
             <div class="footer-col">
-                <div class="nav-logo" style="margin-bottom:14px;">
-                    <div class="logo-badge">🎵</div>
-                    <span>Swarika<span style="color:var(--accent-pink);">.</span></span>
-                </div>
-                <p style="color:var(--text-muted); font-size:0.9rem;">
-                    Powerful music for your Discord community. High-fidelity audio, instant search, and premium customization.
-                </p>
+                <div class="nav-logo" style="margin-bottom:14px;"><span>Swarika<span style="color:var(--accent-pink);">.</span></span></div>
+                <p style="color:var(--text-muted); font-size:0.9rem;">High-quality Discord music bot with Lavalink v4, audio filters, and live web controls.</p>
             </div>
             <div class="footer-col">
-                <h4>Navigation</h4>
+                <h4>Pages</h4>
                 <ul class="footer-links">
-                    <li><a href="/features">Features</a></li>
+                    <li><a href="/">Home</a></li>
                     <li><a href="/commands">Commands</a></li>
-                    <li><a href="/team">Team</a></li>
-                    <li><a href="/docs">Docs</a></li>
-                    <li><a href="/status">Status</a></li>
-                </ul>
-            </div>
-            <div class="footer-col">
-                <h4>Community</h4>
-                <ul class="footer-links">
-                    <li><a href="https://discord.gg/HmF4ysfae4" target="_blank" rel="noopener noreferrer">Support Server</a></li>
-                    <li><a href="/invite" target="_blank" rel="noopener noreferrer">Add Swarika</a></li>
-                    <li><a href="/premium">Premium Info</a></li>
+                    <li><a href="/features">Features</a></li>
+                    <li><a href="/dashboard">Dashboard</a></li>
                 </ul>
             </div>
             <div class="footer-col">
                 <h4>Legal</h4>
                 <ul class="footer-links">
-                    <li><a href="/privacy">Privacy Policy</a></li>
                     <li><a href="/terms">Terms of Service</a></li>
+                    <li><a href="/privacy">Privacy Policy</a></li>
+                    <li><a href="mailto:bipin29072008@gmail.com">Contact Us</a></li>
                 </ul>
             </div>
         </div>
         <div class="footer-bottom">
             <span>© 2026 Swarika. All rights reserved.</span>
-            <span>Crafted for Discord communities with ❤️</span>
+            <span>Crafted by 29.xo</span>
         </div>
     </footer>
-
     <script src="/js/app.js"></script>
 </body>
 </html>
