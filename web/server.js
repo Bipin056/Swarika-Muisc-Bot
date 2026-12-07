@@ -32,6 +32,9 @@ const djManager = require('../src/DJManager');
 const languageManager = require('../src/LanguageManager');
 const userProfileManager = require('../src/UserProfileManager');
 const npGrants = require('../utils/npGrants');
+const access = require('../utils/access');
+const botState = require('../utils/botState');
+const LavalinkManager = require('../src/LavalinkManager');
 const commandCatalog = require('../src/CommandCatalog');
 const { COMMANDS, CATEGORIES } = commandCatalog;
 
@@ -842,6 +845,309 @@ class WebServer {
             }
 
             res.status(400).json({ success: false, message: 'Invalid entitlement type.' });
+        });
+
+        // =====================================================================
+        // Staff & Owner Dashboard API (/api/staff/*)
+        // Strict server-side utils/access.js enforcement on every route
+        // =====================================================================
+        const requireStaff = (req, res, next) => {
+            if (!req.user) return res.status(401).json({ ok: false, error: 'Login required.' });
+            if (!access.isTeam(req.user.id)) return res.status(403).json({ ok: false, error: 'Forbidden: Staff or Owner access required.' });
+            next();
+        };
+        const canUseGroup = (userId, group) => access.checkAccess(userId, group, { name: group, group }).allowed;
+        const requireGroup = (group) => (req, res, next) => {
+            if (!canUseGroup(req.user.id, group)) {
+                return res.status(403).json({ ok: false, error: `Forbidden: ${group} permission required.` });
+            }
+            next();
+        };
+        const requireBotOwner = (req, res, next) => {
+            if (!access.isOwner(req.user.id)) {
+                return res.status(403).json({ ok: false, error: 'Forbidden: Bot Owner only.' });
+            }
+            next();
+        };
+
+        // Staff Session Info
+        this.app.get('/api/staff/session', this.authMiddleware, (req, res) => {
+            if (!req.user) return res.status(401).json({ ok: false, loggedIn: false });
+            if (!access.isTeam(req.user.id)) {
+                return res.status(403).json({
+                    ok: false,
+                    loggedIn: true,
+                    isTeam: false,
+                    user: { id: req.user.id, username: req.user.username, globalName: req.user.globalName, avatar: req.user.avatar }
+                });
+            }
+            const isOwner = access.isOwner(req.user.id);
+            const perms = access.getStaffPermissions(req.user.id);
+            res.json({
+                ok: true,
+                loggedIn: true,
+                isTeam: true,
+                isOwner,
+                preset: isOwner ? 'owner' : (perms?.preset || 'custom'),
+                groups: isOwner ? [] : (perms?.groups || []),
+                user: { id: req.user.id, username: req.user.username, globalName: req.user.globalName, avatar: req.user.avatar }
+            });
+        });
+
+        // 1. Overview
+        this.app.get('/api/staff/overview', this.authMiddleware, requireStaff, (req, res) => {
+            const c = this.discordClient;
+            res.json({
+                ok: true,
+                health: {
+                    ready: Boolean(c?.isReady?.()),
+                    pingMs: Math.round(c?.ws?.ping ?? -1),
+                    uptimeSec: Math.round(process.uptime()),
+                    memoryRssMb: Number((process.memoryUsage().rss / 1024 / 1024).toFixed(1)),
+                    lavalinkState: LavalinkManager.getState(),
+                    lavalinkReady: LavalinkManager.isNodeReady()
+                },
+                counts: {
+                    servers: c?.guilds?.cache?.size || 0,
+                    users: c?.guilds?.cache ? Array.from(c.guilds.cache.values()).reduce((s, g) => s + (g.memberCount || 0), 0) : 0,
+                    activePlayers: c?.players?.size || 0,
+                    noprefixUsers: npGrants.grants.size,
+                    blacklistedUsers: botState.blacklistedUsers.size,
+                    blacklistedServers: botState.blacklistedServers.size
+                },
+                recentErrors: botState.getErrorLogs(10),
+                auditLogs: botState.getAuditLogs().slice(0, 25)
+            });
+        });
+
+        // 2. No-Prefix Grants
+        this.app.get('/api/staff/noprefix', this.authMiddleware, requireStaff, requireGroup('np_manage'), (req, res) => {
+            const q = String(req.query.search || '').trim().toLowerCase();
+            const items = Array.from(npGrants.grants.values()).filter(g => !q || g.userId.includes(q) || String(g.grantedBy || '').includes(q));
+            res.json({ ok: true, items });
+        });
+
+        this.app.post('/api/staff/noprefix/add', this.authMiddleware, requireStaff, requireGroup('np_manage'), (req, res) => {
+            const { userId, duration = 'lifetime' } = req.body || {};
+            if (!/^\d{15,22}$/.test(String(userId || '').trim())) return res.status(400).json({ ok: false, error: 'Invalid Discord User ID.' });
+            const r = npGrants.grant(String(userId).trim(), String(duration || 'lifetime'), req.user.id);
+            if (r?.error) return res.status(400).json({ ok: false, error: r.error });
+            botState.recordAudit('NP_GRANT', req.user.id, `Granted ${duration} to ${userId}`);
+            res.json({ ok: true, grant: r.grant || npGrants.getGrant(String(userId).trim()) });
+        });
+
+        this.app.post('/api/staff/noprefix/revoke', this.authMiddleware, requireStaff, requireGroup('np_manage'), (req, res) => {
+            const { userId } = req.body || {};
+            const removed = npGrants.revoke(String(userId || '').trim());
+            if (!removed) return res.status(404).json({ ok: false, error: 'Grant not found.' });
+            botState.recordAudit('NP_REVOKE', req.user.id, `Revoked ${userId}`);
+            res.json({ ok: true });
+        });
+
+        // 3. Blacklist
+        this.app.get('/api/staff/blacklist', this.authMiddleware, requireStaff, requireGroup('blacklist_manage'), (req, res) => {
+            res.json({
+                ok: true,
+                users: Array.from(botState.blacklistedUsers.entries()).map(([id, rec]) => ({ id, ...rec })),
+                servers: Array.from(botState.blacklistedServers.entries()).map(([id, rec]) => ({ id, ...rec }))
+            });
+        });
+
+        this.app.post('/api/staff/blacklist/add', this.authMiddleware, requireStaff, requireGroup('blacklist_manage'), async (req, res) => {
+            const { type, targetId, reason = 'No reason provided' } = req.body || {};
+            const id = String(targetId || '').trim();
+            if (!['user', 'server'].includes(type) || !/^\d{15,22}$/.test(id)) return res.status(400).json({ ok: false, error: 'Invalid type or ID.' });
+            if (type === 'user') {
+                if (access.isOwner(id)) return res.status(403).json({ ok: false, error: 'Cannot blacklist a Bot Owner.' });
+                botState.blacklistUser(id, reason, req.user.id);
+            } else {
+                botState.blacklistServer(id, reason, req.user.id);
+                if (this.discordClient?.guilds?.cache?.has(id)) {
+                    await this.discordClient.guilds.cache.get(id).leave().catch(() => {});
+                }
+            }
+            botState.recordAudit(`BLACKLIST_${type.toUpperCase()}_ADD`, req.user.id, `${id}: ${reason}`);
+            res.json({ ok: true });
+        });
+
+        this.app.post('/api/staff/blacklist/remove', this.authMiddleware, requireStaff, requireGroup('blacklist_manage'), (req, res) => {
+            const { type, targetId } = req.body || {};
+            const id = String(targetId || '').trim();
+            const ok = type === 'user' ? botState.unblacklistUser(id) : botState.unblacklistServer(id);
+            if (!ok) return res.status(404).json({ ok: false, error: 'Not found in blacklist.' });
+            botState.recordAudit(`BLACKLIST_${type.toUpperCase()}_REMOVE`, req.user.id, id);
+            res.json({ ok: true });
+        });
+
+        // 4. User Lookup & Badges
+        this.app.get('/api/staff/users/:userId', this.authMiddleware, requireStaff, requireGroup('user_tools'), async (req, res) => {
+            const uid = String(req.params.userId || '').trim();
+            if (!/^\d{15,22}$/.test(uid)) return res.status(400).json({ ok: false, error: 'Invalid Discord User ID.' });
+            let discordUser = null;
+            if (this.discordClient?.users?.fetch) {
+                try {
+                    const u = await this.discordClient.users.fetch(uid);
+                    discordUser = { id: u.id, username: u.username, globalName: u.globalName, avatar: u.displayAvatarURL?.({ size: 128 }) };
+                } catch (_) {}
+            }
+            const profile = userProfileManager.getProfile(uid);
+            res.json({
+                ok: true,
+                user: discordUser || { id: uid, username: uid, globalName: uid, avatar: null },
+                noPrefix: Boolean(npGrants.getGrant(uid)),
+                blacklisted: botState.blacklistedUsers.get(uid) || null,
+                staffLevel: access.isOwner(uid) ? 'owner' : (access.isStaff(uid) ? (access.getStaffPermissions(uid)?.preset || 'staff') : 'user'),
+                badges: botState.getBadges(uid),
+                totalPlays: profile?.totalPlays || 0
+            });
+        });
+
+        this.app.post('/api/staff/users/:userId/badges', this.authMiddleware, requireStaff, requireGroup('user_tools'), (req, res) => {
+            const uid = String(req.params.userId || '').trim();
+            const badge = String(req.body?.badge || '').trim();
+            if (!badge) return res.status(400).json({ ok: false, error: 'Badge required.' });
+            const badges = req.body?.action === 'remove' ? botState.removeBadge(uid, badge) : botState.addBadge(uid, badge);
+            botState.recordAudit('BADGE_UPDATE', req.user.id, `${uid}: ${badge}`);
+            res.json({ ok: true, badges });
+        });
+
+        this.app.post('/api/staff/users/:userId/reset', this.authMiddleware, requireStaff, requireGroup('user_tools'), (req, res) => {
+            userProfileManager.resetProfile(String(req.params.userId || '').trim());
+            botState.recordAudit('USER_RESET', req.user.id, req.params.userId);
+            res.json({ ok: true });
+        });
+
+        // 5. Servers
+        this.app.get('/api/staff/guilds', this.authMiddleware, requireStaff, requireGroup('server_tools'), (req, res) => {
+            const q = String(req.query.search || '').trim().toLowerCase();
+            const guilds = this.discordClient?.guilds?.cache ? Array.from(this.discordClient.guilds.cache.values()) : [];
+            const items = guilds
+                .map(g => ({
+                    id: g.id,
+                    name: g.name,
+                    memberCount: g.memberCount || 0,
+                    isPlaying: Boolean(this.discordClient?.players?.get(g.id)?.isPlaying),
+                    blacklisted: botState.blacklistedServers.has(g.id)
+                }))
+                .filter(g => !q || g.name.toLowerCase().includes(q) || g.id.includes(q))
+                .sort((a, b) => b.memberCount - a.memberCount);
+            res.json({ ok: true, items, total: items.length });
+        });
+
+        this.app.post('/api/staff/guilds/:guildId/leave', this.authMiddleware, requireStaff, requireGroup('server_tools'), async (req, res) => {
+            const g = this.discordClient?.guilds?.cache?.get(req.params.guildId);
+            if (!g) return res.status(404).json({ ok: false, error: 'Guild not found.' });
+            const name = g.name;
+            await g.leave();
+            botState.recordAudit('GUILD_LEAVE', req.user.id, `${g.id} (${name})`);
+            res.json({ ok: true, name });
+        });
+
+        // 6. Players & Nodes
+        this.app.get('/api/staff/players', this.authMiddleware, requireStaff, requireGroup('player_tools'), (req, res) => {
+            const players = [];
+            if (this.discordClient?.players) {
+                for (const [guildId, p] of this.discordClient.players.entries()) {
+                    const g = this.discordClient.guilds.cache.get(guildId);
+                    players.push({
+                        guildId,
+                        guildName: g?.name || guildId,
+                        track: p.currentTrack?.title || 'Idle',
+                        queueCount: Array.isArray(p.queue) ? p.queue.length : 0
+                    });
+                }
+            }
+            res.json({ ok: true, players, lavalinkState: LavalinkManager.getState(), lavalinkReady: LavalinkManager.isNodeReady() });
+        });
+
+        this.app.post('/api/staff/players/:guildId/stop', this.authMiddleware, requireStaff, requireGroup('player_tools'), (req, res) => {
+            const p = this.discordClient?.players?.get(req.params.guildId);
+            if (!p) return res.status(404).json({ ok: false, error: 'Player not found.' });
+            p.stop();
+            botState.recordAudit('PLAYER_FORCE_STOP', req.user.id, req.params.guildId);
+            res.json({ ok: true });
+        });
+
+        this.app.post('/api/staff/players/stop-all', this.authMiddleware, requireStaff, requireGroup('player_tools'), (req, res) => {
+            let count = 0;
+            if (this.discordClient?.players) {
+                for (const p of this.discordClient.players.values()) { try { p.stop(); count++; } catch (_) {} }
+            }
+            botState.recordAudit('PLAYER_FORCE_STOP_ALL', req.user.id, `${count} players`);
+            res.json({ ok: true, stopped: count });
+        });
+
+        // 7. Bot Control
+        this.app.get('/api/staff/bot', this.authMiddleware, requireStaff, requireGroup('bot_control'), (req, res) => {
+            res.json({
+                ok: true,
+                maintenance: botState.maintenance,
+                activity: botState.activity,
+                disabledCommands: Object.fromEntries(botState.disabledCommands.entries())
+            });
+        });
+
+        this.app.post('/api/staff/bot/maintenance', this.authMiddleware, requireStaff, requireGroup('bot_control'), (req, res) => {
+            const m = botState.setMaintenance(Boolean(req.body?.enabled), req.user.id);
+            botState.recordAudit('BOT_MAINTENANCE', req.user.id, String(m.enabled));
+            res.json({ ok: true, maintenance: m });
+        });
+
+        this.app.post('/api/staff/bot/status', this.authMiddleware, requireStaff, requireGroup('bot_control'), (req, res) => {
+            const name = String(req.body?.name || '').trim().slice(0, 128);
+            if (!name) return res.status(400).json({ ok: false, error: 'Status text required.' });
+            const act = botState.setActivity(name, req.body?.type || 'LISTENING');
+            if (this.discordClient?.user) this.discordClient.user.setActivity(act.name);
+            botState.recordAudit('BOT_STATUS', req.user.id, act.name);
+            res.json({ ok: true, activity: act });
+        });
+
+        // 8. Staff Management (OWNER ONLY)
+        this.app.get('/api/staff/team', this.authMiddleware, requireStaff, requireBotOwner, (req, res) => {
+            const list = access.listStaff().map(s => ({ ...s, ...access.getStaffPermissions(s.userId) }));
+            res.json({ ok: true, staff: list, owners: Array.from(access.getOwnerIds()) });
+        });
+
+        this.app.post('/api/staff/team/add', this.authMiddleware, requireStaff, requireBotOwner, (req, res) => {
+            const { userId, preset = 'helper' } = req.body || {};
+            if (!/^\d{15,22}$/.test(String(userId || '').trim())) return res.status(400).json({ ok: false, error: 'Invalid Discord User ID.' });
+            const rec = access.addStaff(String(userId).trim(), req.user.id, preset);
+            botState.recordAudit('STAFF_ADD', req.user.id, `${userId} (${preset})`);
+            res.json({ ok: true, staff: rec });
+        });
+
+        this.app.post('/api/staff/team/remove', this.authMiddleware, requireStaff, requireBotOwner, (req, res) => {
+            const uid = String(req.body?.userId || '').trim();
+            if (access.isOwner(uid)) return res.status(403).json({ ok: false, error: 'Cannot remove Bot Owner.' });
+            const ok = access.removeStaff(uid);
+            if (!ok) return res.status(404).json({ ok: false, error: 'Staff member not found.' });
+            botState.recordAudit('STAFF_REMOVE', req.user.id, uid);
+            res.json({ ok: true });
+        });
+
+        // 9. Logs
+        this.app.get('/api/staff/logs', this.authMiddleware, requireStaff, requireGroup('logs_view'), (req, res) => {
+            res.json({
+                ok: true,
+                auditLogs: botState.getAuditLogs().slice(0, 100),
+                errorLogs: botState.getErrorLogs(30)
+            });
+        });
+
+        // 10. Announcements
+        this.app.post('/api/staff/announce', this.authMiddleware, requireStaff, requireGroup('announcements'), async (req, res) => {
+            const message = String(req.body?.message || '').trim().slice(0, 1800);
+            if (!message) return res.status(400).json({ ok: false, error: 'Announcement message required.' });
+            const guilds = this.discordClient?.guilds?.cache ? Array.from(this.discordClient.guilds.cache.values()) : [];
+            let sent = 0;
+            for (const g of guilds.slice(0, 100)) {
+                try {
+                    const ch = g.systemChannel || g.channels.cache.find(c => c.isTextBased?.() && c.permissionsFor?.(g.members.me)?.has('SendMessages'));
+                    if (ch) { await ch.send({ content: `📢 **Swarika Announcement**\n${message}` }); sent++; }
+                } catch (_) {}
+            }
+            botState.recordAudit('ANNOUNCE', req.user.id, `Sent to ${sent}/${guilds.length} servers`);
+            res.json({ ok: true, sent, total: guilds.length });
         });
     }
 
