@@ -3,6 +3,7 @@ const config = require('../config');
 const LanguageManager = require('../src/LanguageManager');
 const DJManager = require('../src/DJManager');
 const MusicEmbedManager = require('../src/MusicEmbedManager');
+const ui = require('../ui/components');
 
 module.exports = {
     // Dispatched via interactionCreate.js

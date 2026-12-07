@@ -6,6 +6,7 @@ const MusicEmbedManager = require('../src/MusicEmbedManager');
 const DJManager = require('../src/DJManager');
 const HelpSystem = require('../src/HelpSystem');
 const CommandDebouncer = require('../src/utils/CommandDebouncer');
+const ui = require('../ui/components');
 
 module.exports = {
     // Dispatched via interactionCreate.js
@@ -346,13 +347,14 @@ module.exports = {
             return await interaction.reply(ui.fromLegacyEmbed(MusicEmbedManager.createGenericErrorEmbed('No Previous Tracks', 'No previous tracks available in history.'), { ephemeral: true }));
         }
 
+        await interaction.deferReply({ flags: 1 << 6 });
         const prevTrack = player.previousTracks[player.previousTracks.length - 1];
         const result = await player.previous();
 
         if (result) {
-            await interaction.reply(ui.fromLegacyEmbed(MusicEmbedManager.createPreviousEmbed(prevTrack, interaction.member), { ephemeral: true }));
+            await interaction.editReply(ui.fromLegacyEmbed(MusicEmbedManager.createPreviousEmbed(prevTrack, interaction.member), { ephemeral: true }));
         } else {
-            await interaction.reply(ui.fromLegacyEmbed(MusicEmbedManager.createGenericErrorEmbed('Playback Error', 'Could not play previous track.'), { ephemeral: true }));
+            await interaction.editReply(ui.fromLegacyEmbed(MusicEmbedManager.createGenericErrorEmbed('Playback Error', 'Could not play previous track.'), { ephemeral: true }));
         }
     },
 
