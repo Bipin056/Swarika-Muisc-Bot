@@ -38,7 +38,7 @@
 - **Multi-Layer Audio Pipeline:** Primary playback via **Lavalink v4 (Shoukaku v4.3.0)** with `youtube-plugin` + `LavaSrc`, automatic failover to `ytmsearch:` / `scsearch:`, and legacy `@discordjs/voice` + `yt-dlp` (`bestaudio/best`) fallback when no node is reachable.
 - **Discord Components V2 UI:** Built with `ContainerBuilder`, `SectionBuilder`, `TextDisplayBuilder`, `SeparatorBuilder`, and interactive buttons/select menus via [ui/components.js](ui/components.js) and guarded by [utils/outgoingGuard.js](utils/outgoingGuard.js).
 - **Granular Staff & Owner Tooling:** Prefix-only (and team no-prefix) staff commands with permission groups, editable presets (`Helper`, `Moderator`, `Manager`), interactive `.staffpanel`, confirmation buttons on high-risk actions, and `.cmdaudit` completeness checks.
-- **23 Languages & Web Dashboard *(beta)*:** Built-in i18n across 23 locales plus an Express OAuth2 web dashboard in [web/server.js](web/server.js).
+- **23 Languages & Staff Web Dashboard:** Built-in i18n across 23 locales plus an Express OAuth2 website & login-gated Staff/Owner Operations Dashboard (`/dashboard`) in [web/server.js](web/server.js) with role-based permissions via [utils/access.js](utils/access.js).
 
 ---
 
@@ -347,8 +347,9 @@ docker compose up -d --build
 | `FREE_VC_IDLE_TIMEOUT` / `EMPTY_VC_GRACE_PERIOD` | No | `180000` / `7000` | Voice idle & empty-VC grace timers (ms) |
 | `VC_STATUS_USE_CUSTOM_EMOJI` | No | `true` | Use application source emojis in VC status |
 | `ERROR_WEBHOOK_URL` / `TEAM_LOG_WEBHOOK_URL` | No | — | Discord webhook URLs for error & staff audit logs |
-| `SESSION_SECRET` | Prod | — | Required in `NODE_ENV=production` for web dashboard cookies |
-| `PORT` / `NODE_ENV` / `LOG_LEVEL` | No | `3000` / `development` / `info` | Web server port, environment, and logger level |
+| `SESSION_SECRET` | Prod | — | Required in `NODE_ENV=production` for signed web dashboard cookies |
+| `CLIENT_SECRET` / `DISCORD_CLIENT_SECRET` | OAuth | — | Discord Application Client Secret for `/dashboard` OAuth2 login |
+| `PORT` / `WEB_PORT` / `NODE_ENV` / `LOG_LEVEL` | No | `3000` / `development` / `info` | Web server port, environment, and logger level |
 
 ---
 
@@ -359,7 +360,11 @@ docker compose up -d --build
    - **Message Content Intent** (required for prefix commands and no-prefix mode)
    - **Server Members Intent** (optional; used for staff/member lookups)
    - Required standard intents: `Guilds`, `GuildVoiceStates`, `GuildMessages`.
-3. **Invite URL** (`bot` + `applications.commands` scopes):
+3. **Staff & Owner Web Dashboard OAuth2 (`/dashboard`)**:
+   - Under **OAuth2 → General**, copy your **Client ID** (`CLIENT_ID`) and **Client Secret** (`CLIENT_SECRET` or `DISCORD_CLIENT_SECRET`).
+   - Under **OAuth2 → Redirects**, add `http://localhost:3000/auth/callback` (or your configured `PORT`, e.g. `http://localhost:19818/auth/callback`).
+   - `/dashboard` stays hidden behind Discord login and enforces `utils/access.js` (`isTeam` + per-group `canUse`) on every `/api/staff/*` route.
+4. **Invite URL** (`bot` + `applications.commands` scopes):
    ```text
    https://discord.com/oauth2/authorize?client_id=YOUR_CLIENT_ID&permissions=3148800&scope=bot%20applications.commands
    ```
@@ -375,6 +380,24 @@ docker compose up -d --build
 - **Owner Controls:** `.staff add @user [preset]`, `.perms grant|revoke|preset`, and `.staffpanel @user` (interactive Components V2 group selector).
 - **Global No-Prefix:** `.np add @user [duration]` grants public-command no-prefix across all servers; `.np remove` revokes instantly.
 - **Premium:** `.premium add`, `.premium code create`, and public `.redeem <code>` (codes stored as SHA-256 hashes).
+
+---
+
+## 🔀 Sharding (`npm run shard`)
+
+Swarika supports multi-shard scaling out of the box via [shard.js](shard.js) (`discord.js` `ShardingManager`):
+
+- **When to use it:** Recommended once your bot reaches **~2,000+ guilds** (Discord requires sharding at 2,500 guilds) or when distributing voice/audio load across multiple processes.
+- **How to start:**
+  ```powershell
+  npm run shard
+  ```
+- **Configuration (`.env`):**
+  - `SHARD_COUNT=auto` — Automatically calculates optimal shard count from Discord, or set a specific integer (e.g. `2`, `4`).
+  - `SHARD_MODE=process` — Spawn shards as isolated OS processes (`process`, recommended) or `worker` threads.
+  - `SHARD_RESPAWN=true` — Automatically restarts crashed shards.
+  - `SHARDS_PER_CLUSTER=2` & `SHARD_SPAWN_TIMEOUT=30000` — Controls cluster grouping and spawn timeout in milliseconds.
+- **Full guide:** See [SHARDING.md](SHARDING.md) for architecture details and cluster tips.
 
 ---
 
