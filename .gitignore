@@ -1,0 +1,43 @@
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+cookies*
+*oauth*
+*.pem
+*.key
+
+# Dependencies
+node_modules/
+
+# Private User Data & Runtime State
+database/
+!database.example/
+database/transcripts/
+audio_cache/
+logs/
+backups/
+*.log
+
+# Local Lavalink / NodeLink & Binaries
+lavalink/
+nodelink/
+application.yml
+yt-dlp*
+ffmpeg*
+ffprobe*
+
+# Reports & Archives
+DISCOVERY_REPORT.md
+PERFORMANCE_AUDIT.md
+PERFORMANCE_PHASE2.md
+reports/
+*.zip
+
+# OS & Editor Files
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+.vscode/
+.idea/

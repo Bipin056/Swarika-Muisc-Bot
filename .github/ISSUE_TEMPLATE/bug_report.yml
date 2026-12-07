@@ -1,0 +1,30 @@
+name: Bug Report
+description: Report a reproducible bug or playback failure
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: "⚠️ **NEVER paste your `DISCORD_TOKEN`, `LAVALINK_PASSWORD`, `SPOTIFY_CLIENT_SECRET`, cookies, or `.env` contents.**"
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clear description of the bug and what you expected.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      value: |
+        - Node.js version:
+        - OS:
+        - Lavalink / NodeLink version:
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant Logs (Secrets Redacted!)
+      render: text

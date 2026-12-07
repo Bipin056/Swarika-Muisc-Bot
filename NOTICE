@@ -1,0 +1,11 @@
+Swarika™ Discord Music Bot
+Copyright (c) 2026 Swarika Contributors
+
+This product includes or interacts with third-party open-source software:
+- discord.js (Apache-2.0) — https://github.com/discordjs/discord.js
+- Shoukaku (MIT) — https://github.com/shipgirlproject/Shoukaku
+- Lavalink (MIT) — https://github.com/lavalink-devs/Lavalink
+- youtube-source (MIT) — https://github.com/lavalink-devs/youtube-source
+- LavaSrc (MIT) — https://github.com/topi314/LavaSrc
+- yt-dlp (Unlicense) — https://github.com/yt-dlp/yt-dlp
+- Express (MIT) — https://expressjs.com/

@@ -1,0 +1,14 @@
+.env
+.env.*
+!.env.example
+.git
+node_modules
+database
+logs
+backups
+audio_cache
+lavalink
+nodelink
+*.log
+DISCOVERY_REPORT.md
+PERFORMANCE_*.md

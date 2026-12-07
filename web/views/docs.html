@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Swarika — Documentation & Guides</title>
+    <meta name="description" content="Complete documentation and guides for Swarika Discord Music Bot: getting started, playback, playlists, queue, premium, and custom branding.">
+    <link rel="canonical" href="https://swarika.app/docs">
+    <link rel="stylesheet" href="/css/style.css">
+    <style>
+        .docs-layout {
+            display: grid;
+            grid-template-columns: 260px 1fr;
+            gap: 40px;
+            margin-top: 30px;
+        }
+        .docs-sidebar {
+            position: sticky;
+            top: 96px;
+            height: fit-content;
+            background: var(--bg-card);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-md);
+            padding: 20px;
+        }
+        .docs-nav {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .docs-nav a {
+            color: var(--text-muted);
+            font-size: 0.92rem;
+            display: block;
+            padding: 6px 10px;
+            border-radius: var(--radius-sm);
+            transition: all var(--transition-fast);
+        }
+        .docs-nav a:hover, .docs-nav a.active {
+            color: #ffffff;
+            background: rgba(236, 72, 153, 0.15);
+            color: var(--accent-pink);
+            font-weight: 600;
+        }
+        .cmd-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 14px;
+        }
+        .cmd-table th, .cmd-table td {
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--border-subtle);
+            text-align: left;
+            font-size: 0.92rem;
+        }
+        .cmd-table th {
+            color: var(--text-muted);
+            font-size: 0.8rem;
+            text-transform: uppercase;
+        }
+        .cmd-badge {
+            background: rgba(236, 72, 153, 0.12);
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-family: monospace;
+            color: var(--accent-pink);
+            font-weight: 600;
+        }
+        @media (max-width: 900px) {
+            .docs-layout {
+                grid-template-columns: 1fr;
+            }
+            .docs-sidebar {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Navigation Bar -->
+    <nav class="navbar">
+        <div class="nav-container">
+            <a href="/" class="nav-logo">
+                <div class="logo-badge">🎵</div>
+                <span>Swarika<span style="color:var(--accent-pink);">.</span></span>
+            </a>
+            <ul class="nav-links">
+                <li><a href="/">Home</a></li>
+                <li><a href="/features">Features</a></li>
+                <li><a href="/commands">Commands</a></li>
+                <li><a href="/team">Team</a></li>
+                <li><a href="/docs" class="active">Docs</a></li>
+                <li><a href="/status">Status</a></li>
+            </ul>
+            <div class="nav-actions">
+                <a href="https://discord.gg/HmF4ysfae4" target="_blank" rel="noopener noreferrer" class="btn btn-secondary" style="padding: 8px 16px; font-size: 0.9rem;">
+                    Support Server ↗
+                </a>
+                <div id="userNav">
+                    <a href="/auth/discord" class="btn btn-primary" style="padding: 8px 18px; font-size: 0.9rem;">
+                        Login with Discord
+                    </a>
+                </div>
+                <button class="nav-hamburger" id="navHamburger" aria-label="Toggle Navigation">☰</button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Mobile Drawer -->
+    <div class="mobile-drawer" id="mobileDrawer">
+        <ul class="mobile-nav-links">
+            <li><a href="/">Home</a></li>
+            <li><a href="/features">Features</a></li>
+            <li><a href="/commands">Commands</a></li>
+            <li><a href="/team">Team</a></li>
+            <li><a href="/docs" class="active">Documentation</a></li>
+            <li><a href="/status">System Status</a></li>
+            <li><a href="/premium">Premium Information</a></li>
+        </ul>
+        <div style="height: 1px; background: var(--border-subtle); margin: 8px 0;"></div>
+        <div id="mobileUserNav">
+            <a href="/auth/discord" class="btn btn-primary" style="width:100%;">Login with Discord</a>
+        </div>
+        <a href="/invite" target="_blank" class="btn btn-secondary" style="width:100%;">➕ Add to Discord</a>
+        <a href="https://discord.gg/HmF4ysfae4" target="_blank" class="btn btn-outline" style="width:100%;">💬 Support Server</a>
+    </div>
+
+    <!-- Header -->
+    <header class="hero" style="padding-bottom: 20px;">
+        <span class="badge badge-brand">Guides & Technical Reference</span>
+        <h1>Swarika <span class="gradient-text">Documentation</span></h1>
+        <p>Master Swarika's music playback, queue management, playlists, custom branding, and server administration.</p>
+    </header>
+
+    <!-- Docs Layout -->
+    <div class="container" style="max-width: 1200px;">
+        <div class="docs-layout">
+            <!-- Sidebar -->
+            <aside class="docs-sidebar">
+                <h4 style="font-size: 0.85rem; text-transform: uppercase; color: var(--text-dim); margin-bottom: 12px; letter-spacing: 0.05em;">Table of Contents</h4>
+                <ul class="docs-nav">
+                    <li><a href="#getting-started">🚀 Getting Started</a></li>
+                    <li><a href="#music-playback">🎵 Music Playback</a></li>
+                    <li><a href="#fast-search">⚡ Fast Search</a></li>
+                    <li><a href="#playlists">📋 Playlists</a></li>
+                    <li><a href="#queue-history">📜 Queue & History</a></li>
+                    <li><a href="#premium-features">💎 Premium Features</a></li>
+                    <li><a href="#no-prefix">⚡ No-Prefix Mode</a></li>
+                    <li><a href="#247-mode">📻 24/7 Voice Mode</a></li>
+                    <li><a href="#custom-branding">🎨 Custom Branding</a></li>
+                    <li><a href="#dj-permissions">🎧 DJ & Permissions</a></li>
+                    <li><a href="#troubleshooting">🛠️ Troubleshooting</a></li>
+                    <li><a href="#faq">❓ FAQ</a></li>
+                </ul>
+            </aside>
+
+            <!-- Main Docs Content -->
+            <main>
+                <!-- Getting Started -->
+                <section class="card" id="getting-started" style="margin-bottom: 32px;">
+                    <h2 style="font-size: 1.6rem; margin-bottom: 12px;">🚀 Getting Started</h2>
+                    <p style="color: var(--text-muted); margin-bottom: 16px; line-height: 1.6;">
+                        Setting up Swarika takes less than 30 seconds. Follow these simple steps:
+                    </p>
+                    <ol style="margin-left: 20px; color: var(--text-muted); display: flex; flex-direction: column; gap: 8px; margin-bottom: 20px;">
+                        <li>Click <a href="/invite" target="_blank" style="color:var(--accent-pink); font-weight:600;">Add to Discord</a> to invite Swarika to your server with required audio permissions.</li>
+                        <li>Join any voice channel in your Discord server.</li>
+                        <li>Type <code>.play &lt;song name or URL&gt;</code> (or use <code>/play</code>) in any text channel.</li>
+                        <li>Swarika will connect to your voice channel and begin streaming high-fidelity audio immediately.</li>
+                    </ol>
+                    <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+                        <a href="/invite" target="_blank" class="btn btn-primary">Invite Bot Now</a>
+                        <a href="https://discord.gg/HmF4ysfae4" target="_blank" class="btn btn-secondary">Join Official Support Server</a>
+                    </div>
+                </section>
+
+                <!-- Music Playback -->
+                <section class="card" id="music-playback" style="margin-bottom: 32px;">
+                    <h2 style="font-size: 1.6rem; margin-bottom: 12px;">🎵 Music Playback</h2>
+                    <p style="color: var(--text-muted); margin-bottom: 16px; line-height: 1.6;">
+                        Swarika supports YouTube, Spotify metadata matching, SoundCloud, and direct MP3 audio URLs. Use prefix commands or slash commands seamlessly.
+                    </p>
+                    <table class="cmd-table">
+                        <thead>
+                            <tr><th>Command</th><th>Alias</th><th>Description</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td><span class="cmd-badge">.play &lt;query/URL&gt;</span></td><td><code>.p</code></td><td>Streams audio instantly from title or link.</td></tr>
+                            <tr><td><span class="cmd-badge">.pause</span></td><td><code>.pa</code></td><td>Pauses the active audio stream.</td></tr>
+                            <tr><td><span class="cmd-badge">.resume</span></td><td><code>.r</code></td><td>Resumes paused audio playback.</td></tr>
+                            <tr><td><span class="cmd-badge">.skip</span></td><td><code>.s</code></td><td>Skips to the next song in the active queue.</td></tr>
+                            <tr><td><span class="cmd-badge">.stop</span></td><td><code>.st</code></td><td>Stops playback, clears queue, and leaves voice.</td></tr>
+                            <tr><td><span class="cmd-badge">.volume &lt;0-100&gt;</span></td><td><code>.v</code></td><td>Adjusts player volume with audio normalization.</td></tr>
+                            <tr><td><span class="cmd-badge">.loop</span></td><td><code>.l</code></td><td>Cycles loop: Off → Track → Queue → Off.</td></tr>
+                            <tr><td><span class="cmd-badge">.shuffle</span></td><td><code>.sh</code></td><td>Randomly shuffles upcoming queue songs.</td></tr>
+                            <tr><td><span class="cmd-badge">.autoplay</span></td><td>--</td><td>Toggles intelligent continuous recommendations.</td></tr>
+                        </tbody>
+                    </table>
+                </section>
+
+                <!-- Fast Search -->
+                <section class="card" id="fast-search" style="margin-bottom: 32px;">
+                    <h2 style="font-size: 1.6rem; margin-bottom: 12px;">⚡ Fast Search</h2>
+                    <p style="color: var(--text-muted); line-height: 1.6;">
+                        Swarika utilizes an accelerated audio search pipeline. Rather than routing queries through slow intermediate scraping proxies, titles are resolved directly and streamed with low startup latency. You can also run <code>.search &lt;query&gt;</code> to browse the top matching results interactively before playing.
+                    </p>
+                </section>
+
+                <!-- Playlists -->
+                <section class="card" id="playlists" style="margin-bottom: 32px;">
+                    <h2 style="font-size: 1.6rem; margin-bottom: 12px;">📋 Playlists</h2>
+                    <p style="color: var(--text-muted); line-height: 1.6; margin-bottom: 12px;">
+                        Queue complete playlists from YouTube and Spotify in seconds. Simply run:
+                    </p>
+                    <div style="background: rgba(0,0,0,0.3); padding: 12px 16px; border-radius: var(--radius-sm); font-family: monospace; color: var(--accent-pink); margin-bottom: 12px;">
+                        .playlist https://open.spotify.com/playlist/...
+                    </div>
+                    <p style="color: var(--text-muted); line-height: 1.6;">
+                        Swarika extracts all tracks, preserves track order, resolves audio streams in parallel, and automatically progresses through each song.
+                    </p>
+                </section>
+
+                <!-- Queue & History -->
+                <section class="card" id="queue-history" style="margin-bottom: 32px;">
+                    <h2 style="font-size: 1.6rem; margin-bottom: 12px;">📜 Queue & History</h2>
+                    <p style="color: var(--text-muted); line-height: 1.6; margin-bottom: 16px;">
+                        Keep total control over the playlist order and history with advanced queue management commands:
+                    </p>
+                    <table class="cmd-table">
+                        <thead>
+                            <tr><th>Command</th><th>Alias</th><th>Description</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td><span class="cmd-badge">.queue [page]</span></td><td><code>.q</code></td><td>Displays paginated queue list.</td></tr>
+                            <tr><td><span class="cmd-badge">.checkqueue</span></td><td><code>.cq</code></td><td>Fast diagnostic overview of queue length.</td></tr>
+                            <tr><td><span class="cmd-badge">.remove &lt;index&gt;</span></td><td><code>.rm</code></td><td>Removes a specific song by its queue number.</td></tr>
+                            <tr><td><span class="cmd-badge">.clear</span></td><td>--</td><td>Clears all upcoming songs from queue.</td></tr>
+                            <tr><td><span class="cmd-badge">.move &lt;from&gt; &lt;to&gt;</span></td><td>--</td><td>Moves a track to a new queue position.</td></tr>
+                            <tr><td><span class="cmd-badge">.jump &lt;index&gt;</span></td><td>--</td><td>Skips directly to a specific song number.</td></tr>
+                            <tr><td><span class="cmd-badge">.history</span></td><td><code>.recent</code></td><td>Shows previously completed tracks.</td></tr>
+                            <tr><td><span class="cmd-badge">.previous</span></td><td><code>.prev</code></td><td>Replays the previous track in history.</td></tr>
+                        </tbody>
+                    </table>
+                </section>
+
+                <!-- Premium Features -->
+                <section class="card" id="premium-features" style="margin-bottom: 32px;">
+                    <h2 style="font-size: 1.6rem; margin-bottom: 12px;">💎 Premium Features</h2>
+                    <p style="color: var(--text-muted); line-height: 1.6; margin-bottom: 14px;">
+                        Swarika offers two distinct commercial plans:
+                    </p>
+                    <ul style="margin-left: 20px; color: var(--text-muted); display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px;">
+                        <li><strong>Server Premium:</strong> Upgrades an entire guild with 24/7 persistent voice connectivity, custom per-guild bot branding, server owner no-prefix, and audio filters.</li>
+                        <li><strong>Individual No-Prefix:</strong> Personal entitlement tied to your Discord User ID, giving you prefix-free commands across all servers where Swarika is active.</li>
+                    </ul>
+                    <p style="color: #cbd5e1; font-size: 0.95rem;">
+                        🛡️ <em>Notice: Premium is sold exclusively through our Official Support Server at <a href="https://discord.gg/HmF4ysfae4" target="_blank" style="color:var(--accent-pink);">discord.gg/HmF4ysfae4</a>.</em>
+                    </p>
+                </section>
+
+                <!-- No-Prefix Mode -->
+                <section class="card" id="no-prefix" style="margin-bottom: 32px;">
+                    <h2 style="font-size: 1.6rem; margin-bottom: 12px;">⚡ No-Prefix Mode</h2>
+                    <p style="color: var(--text-muted); line-height: 1.6; margin-bottom: 12px;">
+                        No-Prefix allows eligible users or server owners to execute music actions without the prefix dot.
+                    </p>
+                    <div style="background: rgba(0,0,0,0.3); padding: 14px 18px; border-radius: var(--radius-sm); margin-bottom: 14px;">
+                        <span style="color: var(--text-dim);">Instead of:</span> <code style="color: var(--text-muted);">.play Tum Hi Ho</code><br>
+                        <span style="color: var(--accent-emerald);">Type simply:</span> <code style="color: var(--accent-pink); font-weight:700;">play Tum Hi Ho</code>
+                    </div>
+                    <p style="color: var(--text-muted); line-height: 1.6;">
+                        Check your current entitlement status at any time by running <code>.noprefix status</code>. You can also claim a 7-day free trial in our official support server.
+                    </p>
+                </section>
+
+                <!-- 24/7 Mode -->
+                <section class="card" id="247-mode" style="margin-bottom: 32px;">
+                    <h2 style="font-size: 1.6rem; margin-bottom: 12px;">📻 24/7 Voice Mode</h2>
+                    <p style="color: var(--text-muted); line-height: 1.6;">
+                        24/7 Mode keeps Swarika persistently parked in your chosen voice channel. Free servers enjoy a safe 3-minute idle timeout after music ends before disconnecting. Server Premium guilds can enable <code>.247</code> to stay permanently connected with automatic reconnection even through Discord server voice region changes.
+                    </p>
+                </section>
+
+                <!-- Custom Branding -->
+                <section class="card" id="custom-branding" style="margin-bottom: 32px;">
+                    <h2 style="font-size: 1.6rem; margin-bottom: 12px;">🎨 Custom Branding</h2>
+                    <p style="color: var(--text-muted); line-height: 1.6; margin-bottom: 12px;">
+                        Server Owners on Premium servers can personalize the bot's appearance per guild:
+                    </p>
+                    <ul style="margin-left: 20px; color: var(--text-muted); display: flex; flex-direction: column; gap: 8px;">
+                        <li><code>.custom avatar &lt;image URL&gt;</code> — Changes bot avatar for your server.</li>
+                        <li><code>.custom banner &lt;image URL&gt;</code> — Changes bot banner for your server.</li>
+                        <li><code>.custom bio &lt;text&gt;</code> — Configures bot About Me profile bio.</li>
+                        <li><code>.custom nickname &lt;name&gt;</code> — Sets server-specific nickname.</li>
+                        <li><code>.custom preview</code> — Displays interactive preview embed of your active branding.</li>
+                    </ul>
+                </section>
+
+                <!-- DJ & Permissions -->
+                <section class="card" id="dj-permissions" style="margin-bottom: 32px;">
+                    <h2 style="font-size: 1.6rem; margin-bottom: 12px;">🎧 DJ & Permissions</h2>
+                    <p style="color: var(--text-muted); line-height: 1.6;">
+                        Keep control over playback with <code>.djrole &lt;@Role&gt;</code> to designate a DJ role, and toggle <code>.djmode</code> to restrict track skipping, stopping, volume changes, and queue clears to authorized members.
+                    </p>
+                </section>
+
+                <!-- Troubleshooting -->
+                <section class="card" id="troubleshooting" style="margin-bottom: 32px;">
+                    <h2 style="font-size: 1.6rem; margin-bottom: 12px;">🛠️ Troubleshooting</h2>
+                    <div style="display: flex; flex-direction: column; gap: 14px; color: var(--text-muted); font-size: 0.95rem; line-height: 1.6;">
+                        <div>
+                            <strong style="color: #fff;">Bot does not join voice channel:</strong> Ensure Swarika has <em>Connect</em> and <em>Speak</em> permissions in your voice channel.
+                        </div>
+                        <div>
+                            <strong style="color: #fff;">Audio cutouts or lag:</strong> Check server voice region in Discord settings, or run <code>.ping</code> to check bot gateway latency.
+                        </div>
+                        <div>
+                            <strong style="color: #fff;">Cannot use commands without prefix:</strong> Verify that you have an active No-Prefix entitlement via <code>.noprefix status</code>.
+                        </div>
+                    </div>
+                </section>
+
+                <!-- FAQ Link Section -->
+                <section class="card" id="faq">
+                    <h2 style="font-size: 1.6rem; margin-bottom: 12px;">❓ Frequently Asked Questions</h2>
+                    <p style="color: var(--text-muted); line-height: 1.6; margin-bottom: 16px;">
+                        Have more questions? Check out our complete FAQ on the homepage, or join our community support server for live help from our team.
+                    </p>
+                    <a href="https://discord.gg/HmF4ysfae4" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
+                        Join Support Server ↗
+                    </a>
+                </section>
+            </main>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="footer-container">
+            <div class="footer-col">
+                <div class="nav-logo" style="margin-bottom:14px;">
+                    <div class="logo-badge">🎵</div>
+                    <span>Swarika<span style="color:var(--accent-pink);">.</span></span>
+                </div>
+                <p style="color:var(--text-muted); font-size:0.9rem;">
+                    Powerful music for your Discord community. High-fidelity audio, instant search, and premium customization.
+                </p>
+            </div>
+            <div class="footer-col">
+                <h4>Navigation</h4>
+                <ul class="footer-links">
+                    <li><a href="/features">Features</a></li>
+                    <li><a href="/commands">Commands</a></li>
+                    <li><a href="/team">Team</a></li>
+                    <li><a href="/docs">Docs</a></li>
+                    <li><a href="/status">Status</a></li>
+                </ul>
+            </div>
+            <div class="footer-col">
+                <h4>Community</h4>
+                <ul class="footer-links">
+                    <li><a href="https://discord.gg/HmF4ysfae4" target="_blank" rel="noopener noreferrer">Support Server</a></li>
+                    <li><a href="/invite" target="_blank" rel="noopener noreferrer">Add Swarika</a></li>
+                    <li><a href="/premium">Premium Info</a></li>
+                </ul>
+            </div>
+            <div class="footer-col">
+                <h4>Legal</h4>
+                <ul class="footer-links">
+                    <li><a href="/privacy">Privacy Policy</a></li>
+                    <li><a href="/terms">Terms of Service</a></li>
+                </ul>
+            </div>
+        </div>
+        <div class="footer-bottom">
+            <span>© 2026 Swarika. All rights reserved.</span>
+            <span>Crafted for Discord communities with ❤️</span>
+        </div>
+    </footer>
+
+    <script src="/js/app.js"></script>
+</body>
+</html>

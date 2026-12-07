@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Swarika — Command Documentation & Browser</title>
+    <meta name="description" content="Browse, search, and discover all music, queue, playlist, and premium commands for Swarika.">
+    <link rel="canonical" href="https://swarika.app/commands">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+
+    <!-- Navigation Bar -->
+    <nav class="navbar">
+        <div class="nav-container">
+            <a href="/" class="nav-logo">
+                <div class="logo-badge">🎵</div>
+                <span>Swarika<span style="color:var(--accent-pink);">.</span></span>
+            </a>
+            <ul class="nav-links">
+                <li><a href="/">Home</a></li>
+                <li><a href="/features">Features</a></li>
+                <li><a href="/commands" class="active">Commands</a></li>
+                <li><a href="/team">Team</a></li>
+                <li><a href="/docs">Docs</a></li>
+                <li><a href="/status">Status</a></li>
+            </ul>
+            <div class="nav-actions">
+                <a href="https://discord.gg/HmF4ysfae4" target="_blank" rel="noopener noreferrer" class="btn btn-secondary" style="padding: 8px 16px; font-size: 0.9rem;">
+                    Support Server ↗
+                </a>
+                <div id="userNav">
+                    <a href="/auth/discord" class="btn btn-primary" style="padding: 8px 18px; font-size: 0.9rem;">
+                        Login with Discord
+                    </a>
+                </div>
+                <button class="nav-hamburger" id="navHamburger" aria-label="Toggle Navigation">☰</button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Mobile Drawer -->
+    <div class="mobile-drawer" id="mobileDrawer">
+        <ul class="mobile-nav-links">
+            <li><a href="/">Home</a></li>
+            <li><a href="/features">Features</a></li>
+            <li><a href="/commands" class="active">Commands</a></li>
+            <li><a href="/team">Team</a></li>
+            <li><a href="/docs">Documentation</a></li>
+            <li><a href="/status">System Status</a></li>
+            <li><a href="/premium">Premium Information</a></li>
+        </ul>
+        <div style="height: 1px; background: var(--border-subtle); margin: 8px 0;"></div>
+        <div id="mobileUserNav">
+            <a href="/auth/discord" class="btn btn-primary" style="width:100%;">Login with Discord</a>
+        </div>
+        <a href="/invite" target="_blank" class="btn btn-secondary" style="width:100%;">➕ Add to Discord</a>
+    </div>
+
+    <!-- Commands Header -->
+    <header class="hero" style="padding-bottom: 30px;">
+        <span class="badge badge-brand">Interactive Catalog</span>
+        <h1>Explore <span class="gradient-text">Commands</span></h1>
+        <p>Search, filter, and discover all music playback, queue management, playlist, and premium commands available in Swarika.</p>
+    </header>
+
+    <!-- Command Browser Container -->
+    <div class="container" style="max-width: 1200px;">
+        <!-- Search Bar -->
+        <div class="cmd-search-wrapper">
+            <span class="cmd-search-icon">🔍</span>
+            <input type="text" id="cmdSearchInput" class="cmd-search-input" placeholder="Search commands by name, alias, category, or description (e.g. play, loop, 247)..." />
+        </div>
+
+        <!-- Category Filters & Count -->
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; margin-bottom: 24px;">
+            <div class="cmd-filter-bar" id="cmdFilterBar" style="margin-bottom: 0;">
+                <button type="button" class="cmd-filter-pill active" data-cat="All">All</button>
+                <button type="button" class="cmd-filter-pill" data-cat="Music">Music</button>
+                <button type="button" class="cmd-filter-pill" data-cat="Queue">Queue</button>
+                <button type="button" class="cmd-filter-pill" data-cat="Playlist">Playlist</button>
+                <button type="button" class="cmd-filter-pill" data-cat="Premium">Premium</button>
+                <button type="button" class="cmd-filter-pill" data-cat="No-Prefix">No-Prefix</button>
+                <button type="button" class="cmd-filter-pill" data-cat="Support">Support</button>
+                <button type="button" class="cmd-filter-pill" data-cat="Utility">Utility</button>
+            </div>
+            <span id="cmdCountIndicator" style="color: var(--text-dim); font-size: 0.9rem;">Loading catalog...</span>
+        </div>
+
+        <!-- Command Cards Grid -->
+        <div class="cmd-grid" id="cmdGrid">
+            <!-- Dynamically populated by app.js from /api/commands -->
+            <div class="card" style="grid-column: 1 / -1; text-align: center; padding: 48px;">
+                <p style="color: var(--text-muted);">Loading command catalog...</p>
+            </div>
+        </div>
+
+        <!-- Need Help Banner -->
+        <div class="team-support-card" style="margin-top: 60px;">
+            <div>
+                <h3 style="font-size: 1.35rem; color: #fff; margin-bottom: 6px;">Need Help with a Command?</h3>
+                <p style="color: var(--text-muted); font-size: 0.95rem;">
+                    Can't find what you're looking for or need support? Join our Official Support Server and our team will guide you.
+                </p>
+            </div>
+            <a href="https://discord.gg/HmF4ysfae4" target="_blank" rel="noopener noreferrer" class="btn btn-primary" style="padding: 12px 28px; white-space: nowrap;">
+                Join Support Server ↗
+            </a>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="footer-container">
+            <div class="footer-col">
+                <div class="nav-logo" style="margin-bottom:14px;">
+                    <div class="logo-badge">🎵</div>
+                    <span>Swarika<span style="color:var(--accent-pink);">.</span></span>
+                </div>
+                <p style="color:var(--text-muted); font-size:0.9rem;">
+                    Powerful music for your Discord community. High-fidelity audio, instant search, and premium customization.
+                </p>
+            </div>
+            <div class="footer-col">
+                <h4>Navigation</h4>
+                <ul class="footer-links">
+                    <li><a href="/features">Features</a></li>
+                    <li><a href="/commands">Commands</a></li>
+                    <li><a href="/team">Team</a></li>
+                    <li><a href="/docs">Docs</a></li>
+                    <li><a href="/status">Status</a></li>
+                </ul>
+            </div>
+            <div class="footer-col">
+                <h4>Community</h4>
+                <ul class="footer-links">
+                    <li><a href="https://discord.gg/HmF4ysfae4" target="_blank" rel="noopener noreferrer">Support Server</a></li>
+                    <li><a href="/invite" target="_blank" rel="noopener noreferrer">Add Swarika</a></li>
+                    <li><a href="/premium">Premium Info</a></li>
+                </ul>
+            </div>
+            <div class="footer-col">
+                <h4>Legal</h4>
+                <ul class="footer-links">
+                    <li><a href="/privacy">Privacy Policy</a></li>
+                    <li><a href="/terms">Terms of Service</a></li>
+                </ul>
+            </div>
+        </div>
+        <div class="footer-bottom">
+            <span>© 2026 Swarika. All rights reserved.</span>
+            <span>Crafted for Discord communities with ❤️</span>
+        </div>
+    </footer>
+
+    <script src="/js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+services:
+  lavalink:
+    image: ghcr.io/lavalink-devs/lavalink:4
+    container_name: swarika-lavalink
+    restart: unless-stopped
+    environment:
+      - _JAVA_OPTIONS=-Xmx1G
+      - LAVALINK_PASSWORD=${LAVALINK_PASSWORD:-changeme}
+    volumes:
+      - ./application.yml:/opt/Lavalink/application.yml:ro
+    ports:
+      - "2333:2333"
+
+  bot:
+    build: .
+    container_name: swarika-bot
+    restart: unless-stopped
+    depends_on:
+      - lavalink
+    env_file:
+      - .env
+    environment:
+      - LAVALINK_HOST=lavalink
+      - LAVALINK_PORT=2333
+      - NODE_ENV=production
+    volumes:
+      - ./database:/app/database
+      - ./logs:/app/logs

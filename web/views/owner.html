@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Owner & Staff Portal — Swarika</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <style>
+        .admin-nav {
+            display: flex;
+            gap: 12px;
+            border-bottom: 1px solid var(--border-subtle);
+            padding-bottom: 16px;
+            margin-bottom: 32px;
+            overflow-x: auto;
+        }
+        .admin-nav-btn {
+            background: transparent;
+            border: 1px solid var(--border-subtle);
+            color: var(--text-muted);
+            padding: 8px 18px;
+            border-radius: var(--radius-full);
+            font-family: 'Outfit', sans-serif;
+            font-weight: 600;
+            font-size: 0.95rem;
+            cursor: pointer;
+            transition: var(--transition-fast);
+        }
+        .admin-nav-btn.active, .admin-nav-btn:hover {
+            background: var(--gradient-brand);
+            color: #ffffff;
+            border-color: transparent;
+        }
+        .admin-section {
+            display: none;
+        }
+        .admin-section.active {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+
+    <nav class="navbar">
+        <div class="nav-container">
+            <a href="/" class="nav-logo">
+                <div class="logo-badge">👑</div>
+                <span>Swarika <span style="color:var(--accent-pink);">Admin</span></span>
+            </a>
+            <ul class="nav-links">
+                <li><a href="/dashboard">Customer Portal</a></li>
+                <li><a href="/docs">Docs</a></li>
+                <li><a href="/status">Status</a></li>
+            </ul>
+            <div class="nav-actions">
+                <span class="badge badge-brand">Bot Owner / Authorized Staff</span>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container" style="max-width: 1320px;">
+        <div class="hero-tagline" style="margin-bottom: 16px;">
+            <span class="badge badge-danger">Confidential • Enterprise Management</span>
+        </div>
+        <h1 style="font-size: 2.2rem; margin-bottom: 24px;">Commercial Operations Center</h1>
+
+        <!-- Navigation Tabs -->
+        <div class="admin-nav">
+            <button class="admin-nav-btn active" onclick="switchAdminTab('analytics')">📊 Analytics & Overview</button>
+            <button class="admin-nav-btn" onclick="switchAdminTab('products')">🏷️ Products & Pricing</button>
+            <button class="admin-nav-btn" onclick="switchAdminTab('staff')">🛡️ Staff & Permissions</button>
+            <button class="admin-nav-btn" onclick="switchAdminTab('promos')">🎟️ Promo Codes</button>
+            <button class="admin-nav-btn" onclick="switchAdminTab('tickets')">💬 Support Ticket Desk</button>
+            <button class="admin-nav-btn" onclick="switchAdminTab('audit')">📜 Audit Logs</button>
+        </div>
+
+        <!-- 1. Analytics & Overview -->
+        <div id="adm-analytics" class="admin-section active">
+            <div class="grid-3" style="margin-bottom: 32px;">
+                <div class="card">
+                    <span style="color: var(--text-muted); font-size: 0.9rem;">Active Server Premium</span>
+                    <h2 id="statGuilds" style="font-size: 2.5rem; margin-top: 6px; color: var(--accent-pink);">--</h2>
+                    <span style="color: var(--accent-emerald); font-size: 0.85rem;">Active Paid Guilds</span>
+                </div>
+                <div class="card">
+                    <span style="color: var(--text-muted); font-size: 0.9rem;">Active No-Prefix Users</span>
+                    <h2 id="statUsers" style="font-size: 2.5rem; margin-top: 6px; color: var(--accent-purple);">--</h2>
+                    <span style="color: var(--accent-cyan); font-size: 0.85rem;">Global Entitlements</span>
+                </div>
+                <div class="card">
+                    <span style="color: var(--text-muted); font-size: 0.9rem;">Total Orders / Revenue</span>
+                    <h2 id="statRevenue" style="font-size: 2.5rem; margin-top: 6px; color: var(--accent-emerald);">--</h2>
+                    <span id="statOrdersCount" style="color: var(--text-dim); font-size: 0.85rem;">-- Completed Orders</span>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3 style="margin-bottom: 16px;">Quick Entitlement Lookup & Manual Grant</h3>
+                <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+                    <input type="text" id="manualTargetId" class="form-input" style="flex: 2; min-width: 240px;" placeholder="Target Guild ID or User ID" />
+                    <select id="manualType" class="form-select" style="flex: 1; min-width: 180px;">
+                        <option value="guild">Server Premium (Guild)</option>
+                        <option value="user">Individual No-Prefix (User)</option>
+                    </select>
+                    <select id="manualDuration" class="form-select" style="flex: 1; min-width: 140px;">
+                        <option value="7d">7 Days</option>
+                        <option value="30d">30 Days</option>
+                        <option value="90d">90 Days</option>
+                        <option value="1y">1 Year</option>
+                        <option value="permanent">Permanent</option>
+                    </select>
+                    <button onclick="grantManual()" class="btn btn-primary">Grant Entitlement</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. Products & Pricing (Spec 64 & 81: Bot Owner Only) -->
+        <div id="adm-products" class="admin-section">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                <div>
+                    <h3>Dynamic Product Catalog</h3>
+                    <p style="color: var(--text-muted); font-size: 0.9rem;">Configure real-time pricing without code changes. Bot Owner controlled.</p>
+                </div>
+            </div>
+
+            <div class="card">
+                <div style="overflow-x: auto;">
+                    <table style="width: 100%; border-collapse: collapse; font-size: 0.95rem;">
+                        <thead>
+                            <tr style="border-bottom: 1px solid var(--border-subtle); color: var(--text-muted); text-align: left;">
+                                <th style="padding: 12px;">Product ID</th>
+                                <th style="padding: 12px;">Name</th>
+                                <th style="padding: 12px;">Type</th>
+                                <th style="padding: 12px;">Duration</th>
+                                <th style="padding: 12px;">Price (USD)</th>
+                                <th style="padding: 12px;">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="productTableBody">
+                            <tr><td colspan="6" style="padding: 20px; text-align: center;">Loading products...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. Staff & Permissions (Spec 58, 59, 60) -->
+        <div id="adm-staff" class="admin-section">
+            <div class="card" style="margin-bottom: 24px;">
+                <h3 style="margin-bottom: 16px;">Authorize New Staff Member</h3>
+                <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+                    <input type="text" id="staffUserId" class="form-input" style="flex: 2; min-width: 240px;" placeholder="Staff Discord User ID (e.g. YOUR_OWNER_ID)" />
+                    <input type="text" id="staffDuration" class="form-input" style="flex: 1; min-width: 140px;" placeholder="Duration (e.g. 30d, 1y)" value="30d" />
+                    <button onclick="addStaffAccount()" class="btn btn-primary">Add Staff Account</button>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3 style="margin-bottom: 16px;">Active Staff Directory</h3>
+                <div id="staffListContainer">
+                    <p style="color: var(--text-muted);">Loading staff accounts...</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 4. Promo Codes -->
+        <div id="adm-promos" class="admin-section">
+            <div class="card" style="margin-bottom: 24px;">
+                <h3 style="margin-bottom: 16px;">Create Promotion / Coupon</h3>
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 16px;">
+                    <input type="text" id="promoCode" class="form-input" placeholder="Code (e.g. WELCOME10)" />
+                    <select id="promoType" class="form-select">
+                        <option value="percentage">Percentage Discount (%)</option>
+                        <option value="fixed">Fixed Amount ($)</option>
+                    </select>
+                    <input type="number" id="promoAmount" class="form-input" placeholder="Amount (e.g. 15)" />
+                    <input type="number" id="promoUses" class="form-input" placeholder="Max Uses (Blank = Unlimited)" />
+                </div>
+                <button onclick="createPromo()" class="btn btn-primary">Create Promo Code</button>
+            </div>
+
+            <div class="card">
+                <h3 style="margin-bottom: 16px;">Active Promo Codes</h3>
+                <div id="promoListContainer">
+                    <p style="color: var(--text-muted);">Loading promo codes...</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 5. Support Ticket Desk -->
+        <div id="adm-tickets" class="admin-section">
+            <div class="card">
+                <h3 style="margin-bottom: 16px;">Staff Support Queue</h3>
+                <div id="adminTicketDesk">
+                    <p style="color: var(--text-muted);">Loading support tickets...</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 6. Audit Logs -->
+        <div id="adm-audit" class="admin-section">
+            <div class="card">
+                <h3 style="margin-bottom: 16px;">System Audit Trail</h3>
+                <div id="auditLogContainer" style="font-family: monospace; font-size: 0.85rem; max-height: 500px; overflow-y: auto;">
+                    <p style="color: var(--text-muted);">Loading audit records...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/js/app.js"></script>
+    <script>
+        function switchAdminTab(tab) {
+            document.querySelectorAll('.admin-nav-btn').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('.admin-section').forEach(s => s.classList.remove('active'));
+            event.target.classList.add('active');
+            document.getElementById(`adm-${tab}`).classList.add('active');
+        }
+
+        async function loadOwnerPortal() {
+            try {
+                const res = await fetch('/api/owner/analytics');
+                if (!res.ok) {
+                    alert('Access Restricted: Owner or Staff authorization required.');
+                    window.location.href = '/dashboard';
+                    return;
+                }
+                const data = await res.json();
+                document.getElementById('statGuilds').innerText = data.activeGuilds;
+                document.getElementById('statUsers').innerText = data.activeNoPrefixUsers;
+                document.getElementById('statRevenue').innerText = '$' + data.totalRevenue.toFixed(2);
+                document.getElementById('statOrdersCount').innerText = `${data.totalOrders} Completed Orders`;
+
+                renderProducts(data.products || {});
+                renderStaff(data.staff || {});
+                renderPromos(data.promoCodes || {});
+                renderAuditLogs(data.auditLogs || []);
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        function renderProducts(products) {
+            const tbody = document.getElementById('productTableBody');
+            tbody.innerHTML = Object.values(products).map(p => `
+                <tr style="border-bottom:1px solid var(--border-subtle);">
+                    <td style="padding:12px;"><code>${p.id}</code></td>
+                    <td style="padding:12px;"><strong>${App.escape(p.name)}</strong></td>
+                    <td style="padding:12px;"><span class="badge ${p.type === 'SERVER_PREMIUM' ? 'badge-brand' : 'badge-warning'}">${p.type}</span></td>
+                    <td style="padding:12px;">${p.duration}</td>
+                    <td style="padding:12px;">$${p.price.toFixed(2)}</td>
+                    <td style="padding:12px;">
+                        <button onclick="editProductPrice('${p.id}', ${p.price})" class="btn btn-secondary" style="padding:4px 12px; font-size:0.8rem;">Edit Price</button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        async function editProductPrice(productId, currentPrice) {
+            const newPrice = prompt(`Enter new price for ${productId}:`, currentPrice);
+            if (!newPrice || isNaN(newPrice)) return;
+            try {
+                const res = await fetch('/api/owner/pricing', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ productId, price: parseFloat(newPrice) })
+                });
+                const d = await res.json();
+                if (d.success) {
+                    alert('Price updated!');
+                    loadOwnerPortal();
+                } else {
+                    alert(d.message);
+                }
+            } catch (e) {
+                alert(e.message);
+            }
+        }
+
+        function renderStaff(staff) {
+            const container = document.getElementById('staffListContainer');
+            const entries = Object.entries(staff);
+            if (entries.length === 0) {
+                container.innerHTML = '<p style="color:var(--text-muted);">No external staff appointed yet. Bot Owner has full access.</p>';
+                return;
+            }
+            container.innerHTML = entries.map(([id, s]) => `
+                <div style="background:rgba(0,0,0,0.25); padding:14px; border-radius:8px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
+                    <div>
+                        <strong>Staff ID: <code>${id}</code></strong>
+                        <div style="font-size:0.85rem; color:var(--text-dim); margin-top:4px;">
+                            Permissions: ${(s.permissions || []).join(', ') || 'None'}
+                        </div>
+                    </div>
+                    <button onclick="removeStaffAccount('${id}')" class="btn btn-secondary" style="color:var(--accent-crimson);">Remove</button>
+                </div>
+            `).join('');
+        }
+
+        async function addStaffAccount() {
+            const userId = document.getElementById('staffUserId').value.trim();
+            const duration = document.getElementById('staffDuration').value.trim();
+            if (!userId) return;
+
+            try {
+                const res = await fetch('/api/owner/staff', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ userId, duration })
+                });
+                const d = await res.json();
+                alert(d.message);
+                loadOwnerPortal();
+            } catch (e) {
+                alert(e.message);
+            }
+        }
+
+        async function removeStaffAccount(userId) {
+            if (!confirm(`Revoke staff access for ${userId}?`)) return;
+            try {
+                const res = await fetch(`/api/owner/staff/${userId}`, { method: 'DELETE' });
+                const d = await res.json();
+                alert(d.message);
+                loadOwnerPortal();
+            } catch (e) {
+                alert(e.message);
+            }
+        }
+
+        function renderPromos(promos) {
+            const container = document.getElementById('promoListContainer');
+            const entries = Object.values(promos);
+            if (entries.length === 0) {
+                container.innerHTML = '<p style="color:var(--text-muted);">No active promo codes.</p>';
+                return;
+            }
+            container.innerHTML = entries.map(p => `
+                <div style="background:rgba(0,0,0,0.25); padding:12px; border-radius:8px; margin-bottom:8px; display:flex; justify-content:space-between;">
+                    <div>
+                        <strong style="color:var(--accent-pink);">${p.code}</strong> — ${p.discountType === 'percentage' ? `${p.amount}% OFF` : `$${p.amount} OFF`}
+                        <div style="font-size:0.8rem; color:var(--text-dim);">Uses: ${p.currentUses || 0} / ${p.maxUses || 'Unlimited'}</div>
+                    </div>
+                    <span class="badge ${p.active ? 'badge-success' : 'badge-danger'}">${p.active ? 'Active' : 'Disabled'}</span>
+                </div>
+            `).join('');
+        }
+
+        async function createPromo() {
+            const code = document.getElementById('promoCode').value.trim();
+            const discountType = document.getElementById('promoType').value;
+            const amount = parseFloat(document.getElementById('promoAmount').value);
+            const maxUses = document.getElementById('promoUses').value ? parseInt(document.getElementById('promoUses').value, 10) : null;
+
+            if (!code || isNaN(amount)) return alert('Code and amount required.');
+
+            try {
+                const res = await fetch('/api/owner/promo', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ code, discountType, amount, maxUses })
+                });
+                const d = await res.json();
+                alert(d.message);
+                loadOwnerPortal();
+            } catch (e) {
+                alert(e.message);
+            }
+        }
+
+        async function grantManual() {
+            const targetId = document.getElementById('manualTargetId').value.trim();
+            const type = document.getElementById('manualType').value;
+            const duration = document.getElementById('manualDuration').value;
+
+            if (!targetId) return alert('Target ID required.');
+
+            try {
+                const res = await fetch('/api/owner/grant', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ targetId, type, duration })
+                });
+                const d = await res.json();
+                alert(d.message);
+                loadOwnerPortal();
+            } catch (e) {
+                alert(e.message);
+            }
+        }
+
+        function renderAuditLogs(logs) {
+            const container = document.getElementById('auditLogContainer');
+            if (logs.length === 0) {
+                container.innerHTML = '<p>No audit events logged yet.</p>';
+                return;
+            }
+            container.innerHTML = logs.slice(0, 100).map(l => `
+                <div style="padding:6px 0; border-bottom:1px solid rgba(255,255,255,0.05);">
+                    <span style="color:var(--text-dim);">${new Date(l.timestamp).toLocaleTimeString()}</span>
+                    <strong style="color:var(--accent-pink);"> [${l.action}]</strong>
+                    <span> Actor: ${l.actor} | Target: ${l.target}</span>
+                    <span style="color:var(--text-muted);">${JSON.stringify(l.details || {})}</span>
+                </div>
+            `).join('');
+        }
+
+        document.addEventListener('DOMContentLoaded', loadOwnerPortal);
+    </script>
+</body>
+</html>

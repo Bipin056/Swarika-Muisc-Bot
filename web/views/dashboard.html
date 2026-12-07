@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Customer Dashboard — Swarika</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <style>
+        .dash-nav {
+            display: flex;
+            gap: 12px;
+            border-bottom: 1px solid var(--border-subtle);
+            padding-bottom: 16px;
+            margin-bottom: 32px;
+            overflow-x: auto;
+        }
+        .dash-nav-btn {
+            background: transparent;
+            border: 1px solid var(--border-subtle);
+            color: var(--text-muted);
+            padding: 8px 18px;
+            border-radius: var(--radius-full);
+            font-family: 'Outfit', sans-serif;
+            font-weight: 600;
+            font-size: 0.95rem;
+            cursor: pointer;
+            transition: var(--transition-fast);
+        }
+        .dash-nav-btn.active, .dash-nav-btn:hover {
+            background: var(--gradient-brand);
+            color: #ffffff;
+            border-color: transparent;
+        }
+        .dash-section {
+            display: none;
+        }
+        .dash-section.active {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Navigation Bar -->
+    <nav class="navbar">
+        <div class="nav-container">
+            <a href="/" class="nav-logo">
+                <div class="logo-badge">🎵</div>
+                <span>Swarika<span style="color:var(--accent-pink);">.</span></span>
+            </a>
+            <ul class="nav-links">
+                <li><a href="/">Home</a></li>
+                <li><a href="/features">Features</a></li>
+                <li><a href="/commands">Commands</a></li>
+                <li><a href="/team">Team</a></li>
+                <li><a href="/docs">Docs</a></li>
+                <li><a href="/status">Status</a></li>
+            </ul>
+            <div class="nav-actions">
+                <a href="https://discord.gg/HmF4ysfae4" target="_blank" rel="noopener noreferrer" class="btn btn-secondary" style="padding: 8px 16px; font-size: 0.9rem;">
+                    Support Server ↗
+                </a>
+                <div id="userNav">
+                    <a href="/auth/discord" class="btn btn-primary" style="padding: 8px 18px; font-size: 0.9rem;">
+                        Login with Discord
+                    </a>
+                </div>
+                <button class="nav-hamburger" id="navHamburger" aria-label="Toggle Navigation">☰</button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Mobile Drawer -->
+    <div class="mobile-drawer" id="mobileDrawer">
+        <ul class="mobile-nav-links">
+            <li><a href="/">Home</a></li>
+            <li><a href="/features">Features</a></li>
+            <li><a href="/commands">Commands</a></li>
+            <li><a href="/team">Team</a></li>
+            <li><a href="/docs">Documentation</a></li>
+            <li><a href="/status">System Status</a></li>
+            <li><a href="/premium">Premium Information</a></li>
+        </ul>
+        <div style="height: 1px; background: var(--border-subtle); margin: 8px 0;"></div>
+        <div id="mobileUserNav">
+            <a href="/auth/discord" class="btn btn-primary" style="width:100%;">Login with Discord</a>
+        </div>
+        <a href="/invite" target="_blank" class="btn btn-secondary" style="width:100%;">➕ Add to Discord</a>
+        <a href="https://discord.gg/HmF4ysfae4" target="_blank" class="btn btn-outline" style="width:100%;">💬 Support Server</a>
+    </div>
+
+    <div class="container" style="max-width: 1200px;">
+        <!-- Header Profile Banner -->
+        <div class="card" style="margin-bottom: 32px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 20px;">
+            <div style="display: flex; align-items: center; gap: 20px;">
+                <img id="userAvatar" src="https://cdn.discordapp.com/embed/avatars/0.png" style="width: 72px; height: 72px; border-radius: 50%; border: 3px solid var(--accent-pink);" />
+                <div>
+                    <h2 id="userName" style="font-size: 1.6rem;">Discord User</h2>
+                    <p style="color: var(--text-muted); font-size: 0.9rem;">ID: <span id="userId">--</span></p>
+                    <div style="display: flex; gap: 8px; margin-top: 6px;" id="userBadges">
+                        <span class="badge badge-brand">Community Member</span>
+                    </div>
+                </div>
+            </div>
+            <div style="display: flex; gap: 12px;">
+                <a href="/premium" class="btn btn-primary">💎 Upgrade</a>
+                <a href="https://discord.gg/HmF4ysfae4" target="_blank" class="btn btn-secondary">💬 Support Server</a>
+            </div>
+        </div>
+
+        <!-- Dashboard Tabs -->
+        <div class="dash-nav">
+            <button class="dash-nav-btn active" onclick="switchTab('overview')">Overview & No-Prefix</button>
+            <button class="dash-nav-btn" onclick="switchTab('servers')">My Servers & Branding</button>
+            <button class="dash-nav-btn" onclick="switchTab('tickets')">Support Tickets</button>
+            <button class="dash-nav-btn" onclick="switchTab('orders')">Order History</button>
+        </div>
+
+        <!-- 1. Overview & Individual No-Prefix Tab -->
+        <div id="tab-overview" class="dash-section active">
+            <div class="grid-2">
+                <!-- Individual No-Prefix Card -->
+                <div class="card">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+                        <h3 style="font-size: 1.3rem;">⚡ Individual No-Prefix</h3>
+                        <span id="noprefixBadge" class="badge badge-warning">Inactive</span>
+                    </div>
+                    <p style="color: var(--text-muted); font-size: 0.95rem; margin-bottom: 20px;">
+                        Enjoy global prefix-free commands across all servers where Swarika is available.
+                    </p>
+                    <div style="background: rgba(0,0,0,0.3); padding: 16px; border-radius: var(--radius-sm); margin-bottom: 20px;">
+                        <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+                            <span style="color: var(--text-muted);">Plan Duration:</span>
+                            <strong id="noprefixPlan">None</strong>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+                            <span style="color: var(--text-muted);">Status:</span>
+                            <span id="noprefixStatus">No Active Plan</span>
+                        </div>
+                        <div style="display: flex; justify-content: space-between;">
+                            <span style="color: var(--text-muted);">Expires At:</span>
+                            <strong id="noprefixExpiry">N/A</strong>
+                        </div>
+                    </div>
+                    <a href="/premium" class="btn btn-primary" style="width: 100%;">
+                        ⚡ Get / Renew Individual No-Prefix
+                    </a>
+                </div>
+
+                <!-- Support Server Membership Card -->
+                <div class="card">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+                        <h3 style="font-size: 1.3rem;">🛡️ Official Support Server</h3>
+                        <span id="supportBadge" class="badge badge-brand">Required for Purchases</span>
+                    </div>
+                    <p style="color: var(--text-muted); font-size: 0.95rem; margin-bottom: 20px;">
+                        Membership in the official server is required to maintain premium entitlements, receive automated updates, and access staff assistance.
+                    </p>
+                    <div style="background: rgba(0,0,0,0.3); padding: 16px; border-radius: var(--radius-sm); margin-bottom: 20px;">
+                        <div style="display: flex; justify-content: space-between;">
+                            <span style="color: var(--text-muted);">Server Membership:</span>
+                            <span id="supportMembershipStatus" style="color: var(--accent-emerald); font-weight: 600;">Checking...</span>
+                        </div>
+                    </div>
+                    <a href="https://discord.gg/HmF4ysfae4" target="_blank" class="btn btn-secondary" style="width: 100%;">
+                        Join Support Server Discord
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. Servers & Custom Branding Tab -->
+        <div id="tab-servers" class="dash-section">
+            <div style="margin-bottom: 24px;">
+                <h3>My Discord Servers</h3>
+                <p style="color: var(--text-muted); font-size: 0.95rem;">Manage Server Premium, 24/7 connectivity, and custom bot branding.</p>
+            </div>
+
+            <div id="serverListContainer" class="grid-2">
+                <!-- Dynamically loaded -->
+                <div class="card" style="text-align: center; padding: 40px;">
+                    <p>Loading your servers...</p>
+                </div>
+            </div>
+
+            <!-- Custom Branding Editor Modal / Section -->
+            <div id="brandingEditorCard" class="card" style="margin-top: 36px; display: none;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
+                    <div>
+                        <span class="badge badge-brand">Server Premium Exclusive</span>
+                        <h3 style="font-size: 1.5rem; margin-top: 6px;">🎨 Custom Bot Branding Editor</h3>
+                        <p style="color: var(--text-muted); font-size: 0.9rem;">Editing branding for server: <strong id="editorGuildName">--</strong></p>
+                    </div>
+                    <button onclick="document.getElementById('brandingEditorCard').style.display='none'" class="btn btn-secondary" style="padding: 6px 12px;">✕ Close</button>
+                </div>
+
+                <div class="grid-2">
+                    <!-- Form Controls -->
+                    <div>
+                        <div class="form-group">
+                            <label class="form-label">Bot Nickname (Max 32 chars)</label>
+                            <input type="text" id="brandNickname" class="form-input" placeholder="e.g. MyServer Beats" oninput="App.updateBrandingPreview()" />
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Avatar Image URL (HTTP/HTTPS)</label>
+                            <input type="url" id="brandAvatar" class="form-input" placeholder="https://i.imgur.com/example.png" oninput="App.updateBrandingPreview()" />
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Banner Image URL (HTTP/HTTPS)</label>
+                            <input type="url" id="brandBanner" class="form-input" placeholder="https://i.imgur.com/banner.png" oninput="App.updateBrandingPreview()" />
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">About / Bio (Max 300 chars)</label>
+                            <textarea id="brandBio" class="form-textarea" rows="3" placeholder="Official music companion for our server..." oninput="App.updateBrandingPreview()"></textarea>
+                        </div>
+                        <div style="display: flex; gap: 12px; margin-top: 24px;">
+                            <button onclick="saveBranding()" class="btn btn-primary" style="flex: 1;">Save Changes</button>
+                            <button onclick="resetBranding()" class="btn btn-secondary">Reset to Default</button>
+                        </div>
+                    </div>
+
+                    <!-- Live Discord Member Profile Preview -->
+                    <div>
+                        <label class="form-label" style="text-align: center; margin-bottom: 12px;">Live Guild Profile Preview</label>
+                        <div class="preview-container">
+                            <div class="preview-banner" id="prevBanner"></div>
+                            <div class="preview-body">
+                                <img src="https://cdn.discordapp.com/embed/avatars/0.png" class="preview-avatar" id="prevAvatar" />
+                                <div class="preview-info">
+                                    <div class="preview-name" id="prevNickname">Swarika</div>
+                                    <div class="preview-tag">BOT • Verified</div>
+                                    <div class="preview-bio" id="prevBio">Premium Music Companion for Discord.</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. Support Tickets Tab -->
+        <div id="tab-tickets" class="dash-section">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
+                <div>
+                    <h3>Support Tickets</h3>
+                    <p style="color: var(--text-muted); font-size: 0.95rem;">Contact staff for payment inquiries, billing, bug reports, and assistance.</p>
+                </div>
+                <button onclick="toggleNewTicketForm()" class="btn btn-primary">➕ Create Ticket</button>
+            </div>
+
+            <!-- New Ticket Form -->
+            <div id="newTicketCard" class="card" style="display: none; margin-bottom: 24px; border-color: var(--accent-pink);">
+                <h4 style="margin-bottom: 16px;">Open a New Support Ticket</h4>
+                <div class="form-group">
+                    <label class="form-label">Category</label>
+                    <select id="ticketType" class="form-select">
+                        <option value="Premium Purchase">Premium Purchase</option>
+                        <option value="Payment Issue">Payment Issue</option>
+                        <option value="Subscription">Subscription</option>
+                        <option value="Music Bug">Music Bug</option>
+                        <option value="Playback Problem">Playback Problem</option>
+                        <option value="Bot Issue">Bot Issue</option>
+                        <option value="Account/No-Prefix">Account/No-Prefix</option>
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Subject</label>
+                    <input type="text" id="ticketSubject" class="form-input" placeholder="Brief summary of the issue" />
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Message Details</label>
+                    <textarea id="ticketMessage" class="form-textarea" rows="4" placeholder="Describe the problem in detail..."></textarea>
+                </div>
+                <div style="display: flex; gap: 12px;">
+                    <button onclick="submitTicket()" class="btn btn-primary">Submit Ticket</button>
+                    <button onclick="toggleNewTicketForm()" class="btn btn-secondary">Cancel</button>
+                </div>
+            </div>
+
+            <!-- Ticket List -->
+            <div id="ticketListContainer">
+                <div class="card" style="text-align: center; padding: 40px;">
+                    <p>Loading your tickets...</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 4. Order History Tab -->
+        <div id="tab-orders" class="dash-section">
+            <h3 style="margin-bottom: 20px;">Billing & Order History</h3>
+            <div class="card" id="ordersContainer">
+                <p style="color: var(--text-muted);">No prior billing transactions on this account.</p>
+            </div>
+        </div>
+    </div>
+
+    <script src="/js/app.js"></script>
+    <script>
+        let currentGuildId = null;
+
+        function switchTab(tab) {
+            document.querySelectorAll('.dash-nav-btn').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('.dash-section').forEach(s => s.classList.remove('active'));
+            event.target.classList.add('active');
+            document.getElementById(`tab-${tab}`).classList.add('active');
+        }
+
+        function toggleNewTicketForm() {
+            const card = document.getElementById('newTicketCard');
+            card.style.display = card.style.display === 'none' ? 'block' : 'none';
+        }
+
+        async function loadDashboard() {
+            try {
+                const res = await fetch('/api/me');
+                if (!res.ok) {
+                    window.location.href = '/auth/discord';
+                    return;
+                }
+                const data = await res.json();
+                const u = data.user;
+
+                document.getElementById('userName').innerText = u.username;
+                document.getElementById('userId').innerText = u.id;
+                if (u.avatar) {
+                    document.getElementById('userAvatar').src = `https://cdn.discordapp.com/avatars/${u.id}/${u.avatar}.png`;
+                }
+
+                // Check No-Prefix
+                if (data.individualNoPrefix && data.individualNoPrefix.active) {
+                    const badge = document.getElementById('noprefixBadge');
+                    badge.innerText = 'Active';
+                    badge.className = 'badge badge-success';
+                    document.getElementById('noprefixPlan').innerText = data.individualNoPrefix.plan || 'Active Plan';
+                    document.getElementById('noprefixStatus').innerText = 'Unlocked globally across all guilds';
+                    document.getElementById('noprefixExpiry').innerText = data.individualNoPrefix.expiresAt ? new Date(data.individualNoPrefix.expiresAt).toLocaleString() : 'Permanent';
+                }
+
+                // Check Support Server
+                document.getElementById('supportMembershipStatus').innerText = data.inSupportServer ? 'Verified Member ✅' : 'Not Joined Yet ⚠️';
+
+                // Load User Servers
+                renderServers(data.guilds || []);
+
+                // Load Tickets
+                loadTickets();
+            } catch (e) {
+                console.error('Error loading dashboard:', e);
+            }
+        }
+
+        function renderServers(guilds) {
+            const container = document.getElementById('serverListContainer');
+            if (!guilds || guilds.length === 0) {
+                container.innerHTML = '<div class="card" style="grid-column:1/-1; text-align:center;"><p>No Discord servers found with Manage Server permissions.</p></div>';
+                return;
+            }
+
+            container.innerHTML = guilds.map(g => `
+                <div class="card">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+                        <h4 style="font-size:1.15rem;">${App.escape(g.name)}</h4>
+                        ${g.hasPremium ? '<span class="badge badge-brand">💎 Server Premium</span>' : '<span class="badge badge-warning">Free Tier</span>'}
+                    </div>
+                    <p style="color:var(--text-muted); font-size:0.85rem; margin-bottom:16px;">Server ID: ${g.id}</p>
+                    
+                    ${g.hasPremium ? `
+                        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                            <button onclick="openBrandingEditor('${g.id}', '${App.escape(g.name)}')" class="btn btn-primary" style="padding:6px 14px; font-size:0.85rem;">
+                                🎨 Edit Bot Branding
+                            </button>
+                            <button onclick="toggle247('${g.id}')" class="btn btn-secondary" style="padding:6px 14px; font-size:0.85rem;">
+                                📻 Toggle 24/7 Mode
+                            </button>
+                        </div>
+                    ` : `
+                        <button onclick="App.initiateCheckout('prod_server_1m', 'server')" class="btn btn-outline" style="width:100%; padding:8px 14px; font-size:0.85rem;">
+                            💎 Upgrade to Server Premium
+                        </button>
+                    `}
+                </div>
+            `).join('');
+        }
+
+        async function openBrandingEditor(guildId, guildName) {
+            currentGuildId = guildId;
+            document.getElementById('editorGuildName').innerText = guildName;
+            document.getElementById('brandingEditorCard').style.display = 'block';
+
+            // Fetch current branding
+            try {
+                const res = await fetch(`/api/guilds/${guildId}`);
+                if (res.ok) {
+                    const data = await res.json();
+                    const b = data.branding || {};
+                    document.getElementById('brandNickname').value = b.nickname || '';
+                    document.getElementById('brandAvatar').value = b.avatar || '';
+                    document.getElementById('brandBanner').value = b.banner || '';
+                    document.getElementById('brandBio').value = b.bio || '';
+                    App.updateBrandingPreview();
+                }
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        async function saveBranding() {
+            if (!currentGuildId) return;
+            const updates = {
+                nickname: document.getElementById('brandNickname').value.trim(),
+                avatar: document.getElementById('brandAvatar').value.trim(),
+                banner: document.getElementById('brandBanner').value.trim(),
+                bio: document.getElementById('brandBio').value.trim()
+            };
+
+            try {
+                const res = await fetch(`/api/guilds/${currentGuildId}/branding`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(updates)
+                });
+                const data = await res.json();
+                if (data.success) {
+                    alert('Custom branding updated successfully!');
+                } else {
+                    alert('Error: ' + data.message);
+                }
+            } catch (e) {
+                alert('Failed to save branding: ' + e.message);
+            }
+        }
+
+        async function resetBranding() {
+            if (!currentGuildId || !confirm('Reset branding back to default?')) return;
+            try {
+                const res = await fetch(`/api/guilds/${currentGuildId}/branding/reset`, { method: 'POST' });
+                const data = await res.json();
+                if (data.success) {
+                    alert('Branding reset.');
+                    openBrandingEditor(currentGuildId, document.getElementById('editorGuildName').innerText);
+                }
+            } catch (e) {
+                alert(e.message);
+            }
+        }
+
+        async function toggle247(guildId) {
+            try {
+                const res = await fetch(`/api/guilds/${guildId}/247`, { method: 'POST' });
+                const data = await res.json();
+                alert(data.message || '24/7 status updated.');
+            } catch (e) {
+                alert(e.message);
+            }
+        }
+
+        async function loadTickets() {
+            try {
+                const res = await fetch('/api/tickets');
+                if (res.ok) {
+                    const tickets = await res.json();
+                    const container = document.getElementById('ticketListContainer');
+                    if (tickets.length === 0) {
+                        container.innerHTML = '<div class="card" style="text-align:center;"><p style="color:var(--text-muted);">No open or past support tickets found.</p></div>';
+                        return;
+                    }
+
+                    container.innerHTML = tickets.map(t => `
+                        <div class="card" style="margin-bottom:16px;">
+                            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                                <h4 style="font-size:1.1rem;">${App.escape(t.subject)}</h4>
+                                <span class="badge ${t.status === 'open' ? 'badge-brand' : (t.status === 'resolved' ? 'badge-success' : 'badge-warning')}">${t.status}</span>
+                            </div>
+                            <p style="color:var(--text-dim); font-size:0.85rem; margin-bottom:12px;">Category: ${t.type} • Ticket ID: ${t.id}</p>
+                            <p style="color:#cbd5e1; font-size:0.9rem;">${App.escape(t.messages[0]?.content || '')}</p>
+                        </div>
+                    `).join('');
+                }
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        async function submitTicket() {
+            const type = document.getElementById('ticketType').value;
+            const subject = document.getElementById('ticketSubject').value.trim();
+            const message = document.getElementById('ticketMessage').value.trim();
+
+            if (!subject || !message) {
+                alert('Please enter a subject and message.');
+                return;
+            }
+
+            try {
+                const res = await fetch('/api/tickets', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ type, subject, message })
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    alert('Ticket created successfully!');
+                    toggleNewTicketForm();
+                    loadTickets();
+                } else {
+                    alert(data.message || 'Could not create ticket.');
+                }
+            } catch (e) {
+                alert(e.message);
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', loadDashboard);
+    </script>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="footer-container">
+            <div class="footer-col">
+                <div class="nav-logo" style="margin-bottom:14px;">
+                    <div class="logo-badge">🎵</div>
+                    <span>Swarika<span style="color:var(--accent-pink);">.</span></span>
+                </div>
+                <p style="color:var(--text-muted); font-size:0.9rem;">
+                    Powerful music for your Discord community. High-fidelity audio, instant search, and premium customization.
+                </p>
+            </div>
+            <div class="footer-col">
+                <h4>Navigation</h4>
+                <ul class="footer-links">
+                    <li><a href="/features">Features</a></li>
+                    <li><a href="/commands">Commands</a></li>
+                    <li><a href="/team">Team</a></li>
+                    <li><a href="/docs">Docs</a></li>
+                    <li><a href="/status">Status</a></li>
+                </ul>
+            </div>
+            <div class="footer-col">
+                <h4>Community</h4>
+                <ul class="footer-links">
+                    <li><a href="https://discord.gg/HmF4ysfae4" target="_blank" rel="noopener noreferrer">Support Server</a></li>
+                    <li><a href="/invite" target="_blank" rel="noopener noreferrer">Add Swarika</a></li>
+                    <li><a href="/premium">Premium Info</a></li>
+                </ul>
+            </div>
+            <div class="footer-col">
+                <h4>Legal</h4>
+                <ul class="footer-links">
+                    <li><a href="/privacy">Privacy Policy</a></li>
+                    <li><a href="/terms">Terms of Service</a></li>
+                </ul>
+            </div>
+        </div>
+        <div class="footer-bottom">
+            <span>© 2026 Swarika. All rights reserved.</span>
+            <span>Crafted for Discord communities with ❤️</span>
+        </div>
+    </footer>
+
+    <script src="/js/app.js"></script>
+</body>
+</html>
