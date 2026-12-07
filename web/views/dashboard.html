@@ -3,40 +3,409 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Customer Dashboard — Swarika</title>
+    <title>Dashboard — Swarika</title>
     <link rel="stylesheet" href="/css/style.css">
     <style>
+        /* =====================================================================
+           Swarika Dashboard — Enhanced Glassmorphism & Studio Controls
+           ===================================================================== */
+        .dash-hero {
+            position: relative;
+            overflow: hidden;
+            border: 1px solid rgba(236, 72, 153, 0.28);
+            background: linear-gradient(135deg, rgba(236, 72, 153, 0.10) 0%, rgba(139, 92, 246, 0.10) 50%, rgba(18, 24, 38, 0.88) 100%);
+            margin-bottom: 24px;
+            padding: 28px;
+        }
+        .dash-hero::before {
+            content: '';
+            position: absolute;
+            top: -80px;
+            right: -60px;
+            width: 260px;
+            height: 260px;
+            background: radial-gradient(circle, rgba(236, 72, 153, 0.22) 0%, transparent 70%);
+            pointer-events: none;
+        }
+        .dash-avatar-wrap {
+            position: relative;
+            width: 78px;
+            height: 78px;
+            flex-shrink: 0;
+        }
+        .dash-avatar-wrap img {
+            width: 78px;
+            height: 78px;
+            border-radius: 50%;
+            border: 3px solid var(--accent-pink);
+            box-shadow: 0 0 24px rgba(236, 72, 153, 0.35);
+            object-fit: cover;
+        }
+        .dash-online-dot {
+            position: absolute;
+            bottom: 3px;
+            right: 3px;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: var(--accent-emerald);
+            border: 3px solid #0d111a;
+        }
+
+        /* Bento KPI Grid */
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+            margin-bottom: 28px;
+        }
+        @media (max-width: 960px) {
+            .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+        }
+        @media (max-width: 540px) {
+            .kpi-grid { grid-template-columns: 1fr; }
+        }
+        .kpi-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-md);
+            padding: 18px 20px;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            transition: var(--transition-fast);
+        }
+        .kpi-card:hover {
+            border-color: rgba(236, 72, 153, 0.35);
+            transform: translateY(-2px);
+        }
+        .kpi-icon {
+            width: 46px;
+            height: 46px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.35rem;
+            flex-shrink: 0;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border-subtle);
+        }
+        .kpi-label {
+            font-size: 0.78rem;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--text-dim);
+            font-weight: 600;
+        }
+        .kpi-value {
+            font-family: 'Outfit', sans-serif;
+            font-size: 1.45rem;
+            font-weight: 700;
+            color: #fff;
+            line-height: 1.2;
+        }
+        .kpi-sub {
+            font-size: 0.78rem;
+            color: var(--text-muted);
+        }
+
+        /* Dashboard Navigation Tabs */
         .dash-nav {
             display: flex;
-            gap: 12px;
+            gap: 10px;
             border-bottom: 1px solid var(--border-subtle);
-            padding-bottom: 16px;
-            margin-bottom: 32px;
+            padding-bottom: 14px;
+            margin-bottom: 28px;
             overflow-x: auto;
         }
         .dash-nav-btn {
-            background: transparent;
+            background: rgba(255, 255, 255, 0.03);
             border: 1px solid var(--border-subtle);
             color: var(--text-muted);
-            padding: 8px 18px;
+            padding: 9px 18px;
             border-radius: var(--radius-full);
             font-family: 'Outfit', sans-serif;
             font-weight: 600;
-            font-size: 0.95rem;
+            font-size: 0.92rem;
             cursor: pointer;
+            white-space: nowrap;
             transition: var(--transition-fast);
         }
         .dash-nav-btn.active, .dash-nav-btn:hover {
             background: var(--gradient-brand);
             color: #ffffff;
             border-color: transparent;
+            box-shadow: 0 4px 16px rgba(236, 72, 153, 0.25);
         }
         .dash-section {
             display: none;
+            animation: fadeSlideIn 0.22s ease-out;
         }
         .dash-section.active {
             display: block;
         }
+        @keyframes fadeSlideIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Server Cards */
+        .server-toolbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 14px;
+            margin-bottom: 22px;
+        }
+        .server-filters {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .filter-pill {
+            background: rgba(255,255,255,0.04);
+            border: 1px solid var(--border-subtle);
+            color: var(--text-muted);
+            padding: 6px 14px;
+            border-radius: var(--radius-full);
+            font-size: 0.82rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: var(--transition-fast);
+        }
+        .filter-pill.active, .filter-pill:hover {
+            background: rgba(236, 72, 153, 0.16);
+            border-color: var(--accent-pink);
+            color: #fff;
+        }
+        .guild-card-header {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            margin-bottom: 14px;
+        }
+        .guild-icon {
+            width: 50px;
+            height: 50px;
+            border-radius: 14px;
+            object-fit: cover;
+            background: linear-gradient(135deg, rgba(236,72,153,0.25), rgba(139,92,246,0.25));
+            border: 1px solid var(--border-subtle);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Outfit', sans-serif;
+            font-weight: 700;
+            font-size: 1.15rem;
+            color: #fff;
+            flex-shrink: 0;
+        }
+        .guild-meta-chips {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-bottom: 16px;
+        }
+        .meta-chip {
+            font-size: 0.76rem;
+            padding: 3px 10px;
+            border-radius: var(--radius-full);
+            background: rgba(255,255,255,0.05);
+            border: 1px solid var(--border-subtle);
+            color: var(--text-muted);
+        }
+        .meta-chip.live {
+            background: rgba(16, 185, 129, 0.14);
+            border-color: rgba(16, 185, 129, 0.4);
+            color: var(--accent-emerald);
+        }
+
+        /* Studio Tabs inside Server Manager */
+        .studio-card {
+            margin-top: 32px;
+            border: 1px solid rgba(139, 92, 246, 0.35);
+            display: none;
+        }
+        .studio-tabs {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 22px;
+            border-bottom: 1px solid var(--border-subtle);
+            padding-bottom: 12px;
+            flex-wrap: wrap;
+        }
+        .studio-tab-btn {
+            background: transparent;
+            border: 1px solid var(--border-subtle);
+            color: var(--text-muted);
+            padding: 7px 14px;
+            border-radius: var(--radius-sm);
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: var(--transition-fast);
+        }
+        .studio-tab-btn.active {
+            background: rgba(139, 92, 246, 0.22);
+            border-color: var(--accent-purple);
+            color: #fff;
+        }
+        .studio-pane { display: none; }
+        .studio-pane.active { display: block; }
+
+        /* Live Player Widget */
+        .player-box {
+            background: rgba(0, 0, 0, 0.32);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-md);
+            padding: 20px;
+        }
+        .player-now {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            margin-bottom: 18px;
+        }
+        .player-art {
+            width: 68px;
+            height: 68px;
+            border-radius: 12px;
+            object-fit: cover;
+            background: rgba(255,255,255,0.06);
+            flex-shrink: 0;
+        }
+        .player-controls {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 16px;
+        }
+        .ctrl-btn {
+            background: rgba(255,255,255,0.07);
+            border: 1px solid var(--border-subtle);
+            color: #fff;
+            padding: 8px 14px;
+            border-radius: var(--radius-sm);
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: var(--transition-fast);
+        }
+        .ctrl-btn:hover {
+            background: rgba(236, 72, 153, 0.2);
+            border-color: var(--accent-pink);
+        }
+        .ctrl-btn.primary {
+            background: var(--gradient-brand);
+            border-color: transparent;
+        }
+        .queue-list {
+            max-height: 220px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .queue-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 12px;
+            border-radius: var(--radius-sm);
+            background: rgba(255,255,255,0.03);
+            font-size: 0.85rem;
+        }
+
+        /* Toggle Switch */
+        .switch-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 14px 16px;
+            background: rgba(0,0,0,0.28);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-sm);
+            margin-bottom: 14px;
+        }
+        .toggle-btn {
+            padding: 6px 14px;
+            border-radius: var(--radius-full);
+            font-size: 0.8rem;
+            font-weight: 700;
+            border: 1px solid var(--border-subtle);
+            cursor: pointer;
+            background: rgba(255,255,255,0.06);
+            color: var(--text-muted);
+        }
+        .toggle-btn.on {
+            background: rgba(16, 185, 129, 0.2);
+            border-color: var(--accent-emerald);
+            color: var(--accent-emerald);
+        }
+
+        /* Taste Bars */
+        .taste-bar-row {
+            margin-bottom: 12px;
+        }
+        .taste-bar-head {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.86rem;
+            margin-bottom: 5px;
+        }
+        .taste-bar-track {
+            height: 8px;
+            border-radius: 999px;
+            background: rgba(255,255,255,0.06);
+            overflow: hidden;
+        }
+        .taste-bar-fill {
+            height: 100%;
+            border-radius: 999px;
+            background: var(--gradient-brand);
+        }
+        .genre-pills {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .genre-pill {
+            padding: 6px 14px;
+            border-radius: var(--radius-full);
+            background: rgba(139, 92, 246, 0.14);
+            border: 1px solid rgba(139, 92, 246, 0.35);
+            font-size: 0.83rem;
+            color: #e2e8f0;
+        }
+
+        /* Toast Notifications */
+        .toast-stack {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            max-width: 360px;
+        }
+        .toast-item {
+            background: rgba(13, 17, 26, 0.96);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--border-subtle);
+            border-left: 4px solid var(--accent-pink);
+            color: #fff;
+            padding: 12px 16px;
+            border-radius: var(--radius-sm);
+            box-shadow: 0 12px 30px rgba(0,0,0,0.45);
+            font-size: 0.88rem;
+            animation: fadeSlideIn 0.2s ease-out;
+        }
+        .toast-item.success { border-left-color: var(--accent-emerald); }
+        .toast-item.error { border-left-color: var(--accent-crimson); }
     </style>
 </head>
 <body>
@@ -89,31 +458,74 @@
         <a href="https://discord.gg/HmF4ysfae4" target="_blank" class="btn btn-outline" style="width:100%;">💬 Support Server</a>
     </div>
 
-    <div class="container" style="max-width: 1200px;">
+    <div class="container" style="max-width: 1220px;">
         <!-- Header Profile Banner -->
-        <div class="card" style="margin-bottom: 32px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 20px;">
-            <div style="display: flex; align-items: center; gap: 20px;">
-                <img id="userAvatar" src="https://cdn.discordapp.com/embed/avatars/0.png" style="width: 72px; height: 72px; border-radius: 50%; border: 3px solid var(--accent-pink);" />
-                <div>
-                    <h2 id="userName" style="font-size: 1.6rem;">Discord User</h2>
-                    <p style="color: var(--text-muted); font-size: 0.9rem;">ID: <span id="userId">--</span></p>
-                    <div style="display: flex; gap: 8px; margin-top: 6px;" id="userBadges">
-                        <span class="badge badge-brand">Community Member</span>
+        <div class="card dash-hero">
+            <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 20px; position: relative; z-index: 1;">
+                <div style="display: flex; align-items: center; gap: 20px;">
+                    <div class="dash-avatar-wrap">
+                        <img id="userAvatar" src="https://cdn.discordapp.com/embed/avatars/0.png" alt="User Avatar" />
+                        <span class="dash-online-dot" title="Connected via Discord"></span>
+                    </div>
+                    <div>
+                        <h2 id="userName" style="font-size: 1.7rem;">Loading profile...</h2>
+                        <p style="color: var(--text-muted); font-size: 0.88rem;">Discord ID: <code id="userId" style="color:#e2e8f0;">--</code></p>
+                        <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px;" id="userBadges">
+                            <span class="badge badge-brand">Community Member</span>
+                        </div>
                     </div>
                 </div>
+                <div style="display: flex; gap: 10px; flex-wrap: wrap;" id="heroActions">
+                    <a href="/invite" target="_blank" class="btn btn-secondary">➕ Invite Bot</a>
+                    <a href="/premium" class="btn btn-primary">💎 Upgrade</a>
+                    <a href="https://discord.gg/HmF4ysfae4" target="_blank" class="btn btn-secondary">💬 Support</a>
+                </div>
             </div>
-            <div style="display: flex; gap: 12px;">
-                <a href="/premium" class="btn btn-primary">💎 Upgrade</a>
-                <a href="https://discord.gg/HmF4ysfae4" target="_blank" class="btn btn-secondary">💬 Support Server</a>
+        </div>
+
+        <!-- Bento KPI Summary Strip -->
+        <div class="kpi-grid">
+            <div class="kpi-card">
+                <div class="kpi-icon">🎧</div>
+                <div>
+                    <div class="kpi-label">Tracks Played</div>
+                    <div class="kpi-value" id="kpiPlays">0</div>
+                    <div class="kpi-sub" id="kpiCompletions">0 completed</div>
+                </div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-icon">🌐</div>
+                <div>
+                    <div class="kpi-label">Managed Servers</div>
+                    <div class="kpi-value" id="kpiServers">0</div>
+                    <div class="kpi-sub" id="kpiActivePlayers">0 playing live</div>
+                </div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-icon">⚡</div>
+                <div>
+                    <div class="kpi-label">Global No-Prefix</div>
+                    <div class="kpi-value" id="kpiNoPrefix">Inactive</div>
+                    <div class="kpi-sub" id="kpiNoPrefixSub">Standard prefix mode</div>
+                </div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-icon">🎫</div>
+                <div>
+                    <div class="kpi-label">Tickets & Orders</div>
+                    <div class="kpi-value" id="kpiTickets">0</div>
+                    <div class="kpi-sub" id="kpiOrders">0 orders on file</div>
+                </div>
             </div>
         </div>
 
         <!-- Dashboard Tabs -->
         <div class="dash-nav">
-            <button class="dash-nav-btn active" onclick="switchTab('overview')">Overview & No-Prefix</button>
-            <button class="dash-nav-btn" onclick="switchTab('servers')">My Servers & Branding</button>
-            <button class="dash-nav-btn" onclick="switchTab('tickets')">Support Tickets</button>
-            <button class="dash-nav-btn" onclick="switchTab('orders')">Order History</button>
+            <button class="dash-nav-btn active" data-tab="overview" onclick="switchTab('overview', this)">⚡ Overview & No-Prefix</button>
+            <button class="dash-nav-btn" data-tab="servers" onclick="switchTab('servers', this)">🎛️ Servers & Live Player</button>
+            <button class="dash-nav-btn" data-tab="music" onclick="switchTab('music', this)">🎵 My Music Taste</button>
+            <button class="dash-nav-btn" data-tab="tickets" onclick="switchTab('tickets', this)">🎫 Support Tickets</button>
+            <button class="dash-nav-btn" data-tab="orders" onclick="switchTab('orders', this)">🧾 Order History</button>
         </div>
 
         <!-- 1. Overview & Individual No-Prefix Tab -->
@@ -126,11 +538,11 @@
                         <span id="noprefixBadge" class="badge badge-warning">Inactive</span>
                     </div>
                     <p style="color: var(--text-muted); font-size: 0.95rem; margin-bottom: 20px;">
-                        Enjoy global prefix-free commands across all servers where Swarika is available.
+                        Enjoy global prefix-free public commands across all servers where Swarika is available.
                     </p>
                     <div style="background: rgba(0,0,0,0.3); padding: 16px; border-radius: var(--radius-sm); margin-bottom: 20px;">
                         <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
-                            <span style="color: var(--text-muted);">Plan Duration:</span>
+                            <span style="color: var(--text-muted);">Plan / Grant Type:</span>
                             <strong id="noprefixPlan">None</strong>
                         </div>
                         <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
@@ -154,7 +566,7 @@
                         <span id="supportBadge" class="badge badge-brand">Required for Purchases</span>
                     </div>
                     <p style="color: var(--text-muted); font-size: 0.95rem; margin-bottom: 20px;">
-                        Membership in the official server is required to maintain premium entitlements, receive automated updates, and access staff assistance.
+                        Membership in the official server is required to maintain premium entitlements, receive updates, and access staff assistance.
                     </p>
                     <div style="background: rgba(0,0,0,0.3); padding: 16px; border-radius: var(--radius-sm); margin-bottom: 20px;">
                         <div style="display: flex; justify-content: space-between;">
@@ -167,69 +579,157 @@
                     </a>
                 </div>
             </div>
+
+            <!-- Quick Start Strip -->
+            <div class="card" style="margin-top: 24px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
+                    <h3 style="font-size: 1.15rem;">🚀 Quick-Start Commands</h3>
+                    <a href="/commands" style="color: var(--accent-pink); font-size: 0.88rem; font-weight: 600;">Browse all commands →</a>
+                </div>
+                <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px;">
+                    <div style="background: rgba(0,0,0,0.28); padding: 12px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border-subtle);">
+                        <code style="color: var(--accent-pink);">/play &lt;query&gt;</code>
+                        <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 4px;">Play from YouTube, Spotify, or SoundCloud</p>
+                    </div>
+                    <div style="background: rgba(0,0,0,0.28); padding: 12px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border-subtle);">
+                        <code style="color: var(--accent-purple);">/autoplay</code>
+                        <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 4px;">Autoplay 3.0 smart recommendations</p>
+                    </div>
+                    <div style="background: rgba(0,0,0,0.28); padding: 12px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border-subtle);">
+                        <code style="color: var(--accent-cyan);">/247</code>
+                        <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 4px;">Keep Swarika in your voice channel 24/7</p>
+                    </div>
+                    <div style="background: rgba(0,0,0,0.28); padding: 12px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border-subtle);">
+                        <code style="color: var(--accent-emerald);">/filters</code>
+                        <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 4px;">Bassboost, nightcore, vaporwave & more</p>
+                    </div>
+                </div>
+            </div>
         </div>
 
-        <!-- 2. Servers & Custom Branding Tab -->
+        <!-- 2. Servers, Settings, Live Player & Custom Branding Tab -->
         <div id="tab-servers" class="dash-section">
-            <div style="margin-bottom: 24px;">
-                <h3>My Discord Servers</h3>
-                <p style="color: var(--text-muted); font-size: 0.95rem;">Manage Server Premium, 24/7 connectivity, and custom bot branding.</p>
+            <div class="server-toolbar">
+                <div>
+                    <h3>My Discord Servers</h3>
+                    <p style="color: var(--text-muted); font-size: 0.92rem;">Control live playback, configure prefix &amp; language, and customize bot branding.</p>
+                </div>
+                <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+                    <input type="text" id="serverSearchInput" class="form-input" placeholder="Search servers..." style="width: 210px; padding: 8px 14px;" oninput="filterAndRenderServers()" />
+                    <div class="server-filters">
+                        <button class="filter-pill active" onclick="setServerFilter('all', this)">All</button>
+                        <button class="filter-pill" onclick="setServerFilter('bot', this)">Bot Installed</button>
+                        <button class="filter-pill" onclick="setServerFilter('premium', this)">Premium</button>
+                    </div>
+                </div>
             </div>
 
             <div id="serverListContainer" class="grid-2">
-                <!-- Dynamically loaded -->
-                <div class="card" style="text-align: center; padding: 40px;">
+                <div class="card" style="text-align: center; padding: 40px; grid-column: 1/-1;">
                     <p>Loading your servers...</p>
                 </div>
             </div>
 
-            <!-- Custom Branding Editor Modal / Section -->
-            <div id="brandingEditorCard" class="card" style="margin-top: 36px; display: none;">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
+            <!-- Unified Server Control Studio -->
+            <div id="serverStudioCard" class="card studio-card">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; flex-wrap: wrap; gap: 12px;">
                     <div>
-                        <span class="badge badge-brand">Server Premium Exclusive</span>
-                        <h3 style="font-size: 1.5rem; margin-top: 6px;">🎨 Custom Bot Branding Editor</h3>
-                        <p style="color: var(--text-muted); font-size: 0.9rem;">Editing branding for server: <strong id="editorGuildName">--</strong></p>
+                        <span class="badge badge-brand" id="studioTierBadge">Server Studio</span>
+                        <h3 style="font-size: 1.45rem; margin-top: 6px;">🎛️ <span id="studioGuildName">--</span></h3>
                     </div>
-                    <button onclick="document.getElementById('brandingEditorCard').style.display='none'" class="btn btn-secondary" style="padding: 6px 12px;">✕ Close</button>
+                    <button onclick="document.getElementById('serverStudioCard').style.display='none'" class="btn btn-secondary" style="padding: 6px 14px;">✕ Close</button>
                 </div>
 
-                <div class="grid-2">
-                    <!-- Form Controls -->
-                    <div>
-                        <div class="form-group">
-                            <label class="form-label">Bot Nickname (Max 32 chars)</label>
-                            <input type="text" id="brandNickname" class="form-input" placeholder="e.g. MyServer Beats" oninput="App.updateBrandingPreview()" />
+                <div class="studio-tabs">
+                    <button class="studio-tab-btn active" onclick="switchStudioTab('player', this)">🎵 Live Player</button>
+                    <button class="studio-tab-btn" onclick="switchStudioTab('settings', this)">⚙️ Server Settings</button>
+                    <button class="studio-tab-btn" onclick="switchStudioTab('branding', this)">🎨 Bot Branding</button>
+                </div>
+
+                <!-- Studio Pane 1: Live Music Player Remote -->
+                <div id="studio-pane-player" class="studio-pane active">
+                    <div id="livePlayerContainer" class="player-box">
+                        <p style="color: var(--text-muted);">Loading live player state...</p>
+                    </div>
+                </div>
+
+                <!-- Studio Pane 2: Server Music Settings -->
+                <div id="studio-pane-settings" class="studio-pane">
+                    <div class="grid-2">
+                        <div>
+                            <div class="form-group">
+                                <label class="form-label">Custom Prefix (1-5 chars)</label>
+                                <input type="text" id="settingPrefix" class="form-input" maxlength="5" placeholder="." />
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Default Volume: <strong id="settingVolumeLabel">100%</strong></label>
+                                <input type="range" id="settingVolume" min="0" max="100" value="100" style="width:100%; accent-color: var(--accent-pink);" oninput="document.getElementById('settingVolumeLabel').innerText = this.value + '%'" />
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Server Language</label>
+                                <select id="settingLanguage" class="form-select"></select>
+                            </div>
                         </div>
-                        <div class="form-group">
-                            <label class="form-label">Avatar Image URL (HTTP/HTTPS)</label>
-                            <input type="url" id="brandAvatar" class="form-input" placeholder="https://i.imgur.com/example.png" oninput="App.updateBrandingPreview()" />
-                        </div>
-                        <div class="form-group">
-                            <label class="form-label">Banner Image URL (HTTP/HTTPS)</label>
-                            <input type="url" id="brandBanner" class="form-input" placeholder="https://i.imgur.com/banner.png" oninput="App.updateBrandingPreview()" />
-                        </div>
-                        <div class="form-group">
-                            <label class="form-label">About / Bio (Max 300 chars)</label>
-                            <textarea id="brandBio" class="form-textarea" rows="3" placeholder="Official music companion for our server..." oninput="App.updateBrandingPreview()"></textarea>
-                        </div>
-                        <div style="display: flex; gap: 12px; margin-top: 24px;">
-                            <button onclick="saveBranding()" class="btn btn-primary" style="flex: 1;">Save Changes</button>
-                            <button onclick="resetBranding()" class="btn btn-secondary">Reset to Default</button>
+                        <div>
+                            <div class="switch-row">
+                                <div>
+                                    <strong>🎧 DJ Mode</strong>
+                                    <p style="font-size:0.8rem; color:var(--text-muted);">Restrict queue &amp; playback controls to DJ role</p>
+                                </div>
+                                <button type="button" id="toggleDjBtn" class="toggle-btn" onclick="toggleDjSetting()">OFF</button>
+                            </div>
+                            <div class="switch-row">
+                                <div>
+                                    <strong>📻 24/7 Voice Mode</strong>
+                                    <p style="font-size:0.8rem; color:var(--text-muted);">Stay connected in voice channel continuously</p>
+                                </div>
+                                <button type="button" id="toggle247Btn" class="toggle-btn" onclick="toggle247(currentGuildId)">OFF</button>
+                            </div>
+                            <button onclick="saveGuildSettings()" class="btn btn-primary" style="width:100%; margin-top: 8px;">💾 Save Server Settings</button>
                         </div>
                     </div>
+                </div>
 
-                    <!-- Live Discord Member Profile Preview -->
-                    <div>
-                        <label class="form-label" style="text-align: center; margin-bottom: 12px;">Live Guild Profile Preview</label>
-                        <div class="preview-container">
-                            <div class="preview-banner" id="prevBanner"></div>
-                            <div class="preview-body">
-                                <img src="https://cdn.discordapp.com/embed/avatars/0.png" class="preview-avatar" id="prevAvatar" />
-                                <div class="preview-info">
-                                    <div class="preview-name" id="prevNickname">Swarika</div>
-                                    <div class="preview-tag">BOT • Verified</div>
-                                    <div class="preview-bio" id="prevBio">Premium Music Companion for Discord.</div>
+                <!-- Studio Pane 3: Custom Bot Branding -->
+                <div id="studio-pane-branding" class="studio-pane">
+                    <div id="brandingPremiumGate" style="display:none; padding: 14px 16px; border-radius: var(--radius-sm); background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.35); margin-bottom: 18px;">
+                        <strong style="color: var(--accent-amber);">💎 Server Premium Required</strong>
+                        <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 4px;">Custom bot nickname, avatar, banner, and bio are exclusive to Server Premium guilds.</p>
+                    </div>
+                    <div class="grid-2">
+                        <div>
+                            <div class="form-group">
+                                <label class="form-label">Bot Nickname (Max 32 chars)</label>
+                                <input type="text" id="brandNickname" class="form-input" placeholder="e.g. MyServer Beats" oninput="App.updateBrandingPreview()" />
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Avatar Image URL (HTTP/HTTPS)</label>
+                                <input type="url" id="brandAvatar" class="form-input" placeholder="https://i.imgur.com/example.png" oninput="App.updateBrandingPreview()" />
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Banner Image URL (HTTP/HTTPS)</label>
+                                <input type="url" id="brandBanner" class="form-input" placeholder="https://i.imgur.com/banner.png" oninput="App.updateBrandingPreview()" />
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">About / Bio (Max 300 chars)</label>
+                                <textarea id="brandBio" class="form-textarea" rows="3" placeholder="Official music companion for our server..." oninput="App.updateBrandingPreview()"></textarea>
+                            </div>
+                            <div style="display: flex; gap: 12px; margin-top: 20px;">
+                                <button onclick="saveBranding()" class="btn btn-primary" style="flex: 1;">Save Changes</button>
+                                <button onclick="resetBranding()" class="btn btn-secondary">Reset to Default</button>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="form-label" style="text-align: center; margin-bottom: 12px;">Live Guild Profile Preview</label>
+                            <div class="preview-container">
+                                <div class="preview-banner" id="prevBanner"></div>
+                                <div class="preview-body">
+                                    <img src="https://cdn.discordapp.com/embed/avatars/0.png" class="preview-avatar" id="prevAvatar" />
+                                    <div class="preview-info">
+                                        <div class="preview-name" id="prevNickname">Swarika</div>
+                                        <div class="preview-tag">BOT • Verified</div>
+                                        <div class="preview-bio" id="prevBio">Premium Music Companion for Discord.</div>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -238,9 +738,44 @@
             </div>
         </div>
 
-        <!-- 3. Support Tickets Tab -->
+        <!-- 3. Personal Music Taste & History (Autoplay 3.0) -->
+        <div id="tab-music" class="dash-section">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:22px;">
+                <div>
+                    <h3>🎵 My Music Taste &amp; Listening Insights</h3>
+                    <p style="color: var(--text-muted); font-size: 0.92rem;">Powered by Swarika Autoplay 3.0 — your personalized artist, genre, and playback profile.</p>
+                </div>
+                <button onclick="resetMusicProfile()" class="btn btn-secondary" style="font-size:0.85rem;">🗑️ Reset Music Profile</button>
+            </div>
+
+            <div class="grid-2" style="margin-bottom: 24px;">
+                <div class="card">
+                    <h4 style="margin-bottom: 16px;">🎤 Top Artists</h4>
+                    <div id="topArtistsContainer">
+                        <p style="color: var(--text-muted);">Play some tracks in Discord to build your artist profile.</p>
+                    </div>
+                </div>
+                <div class="card">
+                    <h4 style="margin-bottom: 16px;">🎼 Top Genres &amp; Languages</h4>
+                    <div id="topGenresContainer" class="genre-pills" style="margin-bottom: 18px;">
+                        <p style="color: var(--text-muted);">No genre signals recorded yet.</p>
+                    </div>
+                    <h5 style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 10px;">Languages</h5>
+                    <div id="topLanguagesContainer" class="genre-pills"></div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h4 style="margin-bottom: 16px;">🕘 Recent Listening History</h4>
+                <div id="recentHistoryContainer">
+                    <p style="color: var(--text-muted);">No recent track history recorded yet.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 4. Support Tickets Tab -->
         <div id="tab-tickets" class="dash-section">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 12px;">
                 <div>
                     <h3>Support Tickets</h3>
                     <p style="color: var(--text-muted); font-size: 0.95rem;">Contact staff for payment inquiries, billing, bug reports, and assistance.</p>
@@ -286,29 +821,68 @@
             </div>
         </div>
 
-        <!-- 4. Order History Tab -->
+        <!-- 5. Order History Tab -->
         <div id="tab-orders" class="dash-section">
-            <h3 style="margin-bottom: 20px;">Billing & Order History</h3>
+            <h3 style="margin-bottom: 20px;">Billing &amp; Order History</h3>
             <div class="card" id="ordersContainer">
-                <p style="color: var(--text-muted);">No prior billing transactions on this account.</p>
+                <p style="color: var(--text-muted);">Loading your order history...</p>
             </div>
         </div>
     </div>
 
+    <!-- Toast Container -->
+    <div id="toastStack" class="toast-stack"></div>
+
     <script src="/js/app.js"></script>
     <script>
         let currentGuildId = null;
+        let allGuilds = [];
+        let activeServerFilter = 'all';
+        let studioDjMode = false;
+        let studio247Mode = false;
 
-        function switchTab(tab) {
+        function showToast(msg, type = 'info') {
+            const stack = document.getElementById('toastStack');
+            const el = document.createElement('div');
+            el.className = `toast-item ${type}`;
+            el.textContent = msg;
+            stack.appendChild(el);
+            setTimeout(() => {
+                el.style.opacity = '0';
+                el.style.transition = 'opacity 0.25s ease';
+                setTimeout(() => el.remove(), 250);
+            }, 3400);
+        }
+
+        function switchTab(tab, btnEl) {
             document.querySelectorAll('.dash-nav-btn').forEach(b => b.classList.remove('active'));
             document.querySelectorAll('.dash-section').forEach(s => s.classList.remove('active'));
-            event.target.classList.add('active');
-            document.getElementById(`tab-${tab}`).classList.add('active');
+            const targetBtn = btnEl || document.querySelector(`.dash-nav-btn[data-tab="${tab}"]`);
+            if (targetBtn) targetBtn.classList.add('active');
+            const section = document.getElementById(`tab-${tab}`);
+            if (section) section.classList.add('active');
+            if (history.replaceState) history.replaceState(null, '', `#${tab}`);
+        }
+
+        function switchStudioTab(pane, btnEl) {
+            document.querySelectorAll('.studio-tab-btn').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('.studio-pane').forEach(p => p.classList.remove('active'));
+            if (btnEl) btnEl.classList.add('active');
+            const target = document.getElementById(`studio-pane-${pane}`);
+            if (target) target.classList.add('active');
         }
 
         function toggleNewTicketForm() {
             const card = document.getElementById('newTicketCard');
             card.style.display = card.style.display === 'none' ? 'block' : 'none';
+        }
+
+        function formatDuration(ms) {
+            const sec = Math.floor((Number(ms) || 0) / 1000);
+            if (!sec) return '--:--';
+            const m = Math.floor(sec / 60);
+            const s = String(sec % 60).padStart(2, '0');
+            return `${m}:${s}`;
         }
 
         async function loadDashboard() {
@@ -319,89 +893,322 @@
                     return;
                 }
                 const data = await res.json();
+                if (!data.loggedIn || !data.user) {
+                    window.location.href = '/auth/discord';
+                    return;
+                }
                 const u = data.user;
 
-                document.getElementById('userName').innerText = u.username;
+                document.getElementById('userName').innerText = u.globalName || u.username;
                 document.getElementById('userId').innerText = u.id;
                 if (u.avatar) {
-                    document.getElementById('userAvatar').src = `https://cdn.discordapp.com/avatars/${u.id}/${u.avatar}.png`;
+                    document.getElementById('userAvatar').src = `https://cdn.discordapp.com/avatars/${u.id}/${u.avatar}.png?size=128`;
                 }
 
-                // Check No-Prefix
+                // Role Badges & Owner Shortcut
+                const badgesEl = document.getElementById('userBadges');
+                const badges = ['<span class="badge badge-brand">Community Member</span>'];
+                if (data.isOwner) badges.push('<span class="badge badge-success">👑 Bot Owner</span>');
+                else if (data.isStaff) badges.push('<span class="badge badge-success">🛡️ Staff</span>');
+                if (data.individualNoPrefix?.active) badges.push('<span class="badge badge-brand">⚡ No-Prefix</span>');
+                badgesEl.innerHTML = badges.join('');
+
+                if (data.isOwner || data.isStaff) {
+                    const heroActions = document.getElementById('heroActions');
+                    const ownerBtn = document.createElement('a');
+                    ownerBtn.href = '/owner';
+                    ownerBtn.className = 'btn btn-outline';
+                    ownerBtn.textContent = '🛡️ Owner Portal';
+                    heroActions.prepend(ownerBtn);
+                }
+
+                // KPI Stats
+                const stats = data.userStats || {};
+                document.getElementById('kpiPlays').innerText = stats.totalPlays || 0;
+                document.getElementById('kpiCompletions').innerText = `${stats.totalCompletions || 0} completed • ${stats.likedCount || 0} liked`;
+
+                allGuilds = data.guilds || [];
+                const activePlayers = allGuilds.filter(g => g.isPlaying).length;
+                document.getElementById('kpiServers').innerText = allGuilds.length;
+                document.getElementById('kpiActivePlayers').innerText = `${activePlayers} playing live`;
+                document.getElementById('kpiOrders').innerText = `${stats.ordersCount || 0} orders on file`;
+
+                // No-Prefix
                 if (data.individualNoPrefix && data.individualNoPrefix.active) {
                     const badge = document.getElementById('noprefixBadge');
                     badge.innerText = 'Active';
                     badge.className = 'badge badge-success';
-                    document.getElementById('noprefixPlan').innerText = data.individualNoPrefix.plan || 'Active Plan';
-                    document.getElementById('noprefixStatus').innerText = 'Unlocked globally across all guilds';
-                    document.getElementById('noprefixExpiry').innerText = data.individualNoPrefix.expiresAt ? new Date(data.individualNoPrefix.expiresAt).toLocaleString() : 'Permanent';
+                    document.getElementById('noprefixPlan').innerText = data.individualNoPrefix.type || 'Active Plan';
+                    document.getElementById('noprefixStatus').innerText = data.individualNoPrefix.selfEnabled === false ? 'Paused by you' : 'Unlocked globally across all guilds';
+                    document.getElementById('noprefixExpiry').innerText = data.individualNoPrefix.expiresAt ? new Date(data.individualNoPrefix.expiresAt).toLocaleString() : 'Lifetime';
+                    document.getElementById('kpiNoPrefix').innerText = 'Active';
+                    document.getElementById('kpiNoPrefixSub').innerText = data.individualNoPrefix.expiresAt ? 'Timed grant' : 'Lifetime access';
                 }
 
-                // Check Support Server
+                // Support Server
                 document.getElementById('supportMembershipStatus').innerText = data.inSupportServer ? 'Verified Member ✅' : 'Not Joined Yet ⚠️';
+                document.getElementById('supportMembershipStatus').style.color = data.inSupportServer ? 'var(--accent-emerald)' : 'var(--accent-amber)';
 
-                // Load User Servers
-                renderServers(data.guilds || []);
-
-                // Load Tickets
+                filterAndRenderServers();
+                loadMusicProfile();
                 loadTickets();
+                loadOrders();
+
+                // Honor URL hash
+                const hashTab = (window.location.hash || '').replace('#', '');
+                if (['overview', 'servers', 'music', 'tickets', 'orders'].includes(hashTab)) {
+                    switchTab(hashTab);
+                }
             } catch (e) {
                 console.error('Error loading dashboard:', e);
+                showToast('Could not load dashboard data.', 'error');
             }
+        }
+
+        function setServerFilter(filter, btnEl) {
+            activeServerFilter = filter;
+            document.querySelectorAll('.filter-pill').forEach(p => p.classList.remove('active'));
+            if (btnEl) btnEl.classList.add('active');
+            filterAndRenderServers();
+        }
+
+        function filterAndRenderServers() {
+            const q = (document.getElementById('serverSearchInput')?.value || '').trim().toLowerCase();
+            const filtered = allGuilds.filter(g => {
+                if (q && !g.name.toLowerCase().includes(q) && !g.id.includes(q)) return false;
+                if (activeServerFilter === 'bot' && !g.isBotInGuild) return false;
+                if (activeServerFilter === 'premium' && !g.hasPremium) return false;
+                return true;
+            });
+            renderServers(filtered);
         }
 
         function renderServers(guilds) {
             const container = document.getElementById('serverListContainer');
             if (!guilds || guilds.length === 0) {
-                container.innerHTML = '<div class="card" style="grid-column:1/-1; text-align:center;"><p>No Discord servers found with Manage Server permissions.</p></div>';
+                container.innerHTML = '<div class="card" style="grid-column:1/-1; text-align:center;"><p style="color:var(--text-muted);">No matching Discord servers found with Manage Server permissions.</p></div>';
                 return;
             }
 
-            container.innerHTML = guilds.map(g => `
-                <div class="card">
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
-                        <h4 style="font-size:1.15rem;">${App.escape(g.name)}</h4>
-                        ${g.hasPremium ? '<span class="badge badge-brand">💎 Server Premium</span>' : '<span class="badge badge-warning">Free Tier</span>'}
-                    </div>
-                    <p style="color:var(--text-muted); font-size:0.85rem; margin-bottom:16px;">Server ID: ${g.id}</p>
-                    
-                    ${g.hasPremium ? `
-                        <div style="display:flex; gap:10px; flex-wrap:wrap;">
-                            <button onclick="openBrandingEditor('${g.id}', '${App.escape(g.name)}')" class="btn btn-primary" style="padding:6px 14px; font-size:0.85rem;">
-                                🎨 Edit Bot Branding
-                            </button>
-                            <button onclick="toggle247('${g.id}')" class="btn btn-secondary" style="padding:6px 14px; font-size:0.85rem;">
-                                📻 Toggle 24/7 Mode
-                            </button>
+            container.innerHTML = guilds.map(g => {
+                const iconHtml = g.icon
+                    ? `<img src="https://cdn.discordapp.com/icons/${g.id}/${g.icon}.png?size=128" class="guild-icon" alt="${App.escape(g.name)}" />`
+                    : `<div class="guild-icon">${App.escape((g.name || 'S').slice(0, 2).toUpperCase())}</div>`;
+                return `
+                    <div class="card">
+                        <div class="guild-card-header">
+                            ${iconHtml}
+                            <div style="flex:1; min-width:0;">
+                                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                                    <h4 style="font-size:1.1rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${App.escape(g.name)}</h4>
+                                    ${g.hasPremium ? '<span class="badge badge-brand">💎 Premium</span>' : '<span class="badge badge-warning">Free</span>'}
+                                </div>
+                                <p style="color:var(--text-dim); font-size:0.8rem;">ID: ${g.id}</p>
+                            </div>
                         </div>
-                    ` : `
-                        <button onclick="App.initiateCheckout('prod_server_1m', 'server')" class="btn btn-outline" style="width:100%; padding:8px 14px; font-size:0.85rem;">
-                            💎 Upgrade to Server Premium
-                        </button>
-                    `}
-                </div>
-            `).join('');
+
+                        <div class="guild-meta-chips">
+                            <span class="meta-chip">Prefix: <strong>${App.escape(g.prefix || '.')}</strong></span>
+                            ${g.twentyFourSeven ? '<span class="meta-chip">📻 24/7 On</span>' : ''}
+                            ${g.isBotInGuild ? '<span class="meta-chip">🤖 Bot Installed</span>' : '<span class="meta-chip">Bot Not Invited</span>'}
+                            ${g.isPlaying ? '<span class="meta-chip live">● Playing Live</span>' : ''}
+                        </div>
+
+                        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                            <button onclick="openServerStudio('${g.id}', '${App.escape(g.name).replace(/'/g, "\\'")}')" class="btn btn-primary" style="flex:1; padding:8px 14px; font-size:0.85rem;">
+                                🎛️ Manage Server
+                            </button>
+                            ${!g.isBotInGuild ? `
+                                <a href="/invite" target="_blank" class="btn btn-secondary" style="padding:8px 14px; font-size:0.85rem;">
+                                    ➕ Invite
+                                </a>
+                            ` : ''}
+                        </div>
+                    </div>
+                `;
+            }).join('');
         }
 
-        async function openBrandingEditor(guildId, guildName) {
+        async function openServerStudio(guildId, guildName) {
             currentGuildId = guildId;
-            document.getElementById('editorGuildName').innerText = guildName;
-            document.getElementById('brandingEditorCard').style.display = 'block';
+            document.getElementById('studioGuildName').innerText = guildName;
+            const studio = document.getElementById('serverStudioCard');
+            studio.style.display = 'block';
+            studio.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
-            // Fetch current branding
+            await refreshStudioData();
+        }
+
+        async function refreshStudioData() {
+            if (!currentGuildId) return;
             try {
-                const res = await fetch(`/api/guilds/${guildId}`);
-                if (res.ok) {
-                    const data = await res.json();
-                    const b = data.branding || {};
-                    document.getElementById('brandNickname').value = b.nickname || '';
-                    document.getElementById('brandAvatar').value = b.avatar || '';
-                    document.getElementById('brandBanner').value = b.banner || '';
-                    document.getElementById('brandBio').value = b.bio || '';
-                    App.updateBrandingPreview();
+                const res = await fetch(`/api/guilds/${currentGuildId}`);
+                if (!res.ok) {
+                    showToast('Failed to load server details.', 'error');
+                    return;
                 }
+                const data = await res.json();
+
+                // Tier badge & branding gate
+                document.getElementById('studioTierBadge').innerText = data.isPremium ? '💎 Server Premium' : 'Free Tier';
+                document.getElementById('brandingPremiumGate').style.display = data.isPremium ? 'none' : 'block';
+
+                // Settings pane
+                const s = data.settings || {};
+                document.getElementById('settingPrefix').value = s.prefix || '.';
+                const vol = s.defaultVolume ?? 100;
+                document.getElementById('settingVolume').value = vol;
+                document.getElementById('settingVolumeLabel').innerText = vol + '%';
+
+                const langSelect = document.getElementById('settingLanguage');
+                const langs = data.availableLanguages || ['en'];
+                langSelect.innerHTML = langs.map(l => `<option value="${l}" ${l === data.language ? 'selected' : ''}>${l.toUpperCase()}</option>`).join('');
+
+                studioDjMode = Boolean(data.dj?.djMode);
+                studio247Mode = Boolean(data.dj?.twentyFourSeven);
+                updateToggleBtn('toggleDjBtn', studioDjMode);
+                updateToggleBtn('toggle247Btn', studio247Mode);
+
+                // Branding pane
+                const b = data.branding || {};
+                document.getElementById('brandNickname').value = b.nickname || '';
+                document.getElementById('brandAvatar').value = b.avatar || '';
+                document.getElementById('brandBanner').value = b.banner || '';
+                document.getElementById('brandBio').value = b.bio || '';
+                App.updateBrandingPreview();
+
+                // Live player pane
+                renderLivePlayer(data.player, data.isBotInGuild);
             } catch (e) {
                 console.error(e);
+                showToast('Error loading server studio.', 'error');
+            }
+        }
+
+        function updateToggleBtn(id, isOn) {
+            const btn = document.getElementById(id);
+            if (!btn) return;
+            btn.classList.toggle('on', isOn);
+            btn.innerText = isOn ? 'ON' : 'OFF';
+        }
+
+        function toggleDjSetting() {
+            studioDjMode = !studioDjMode;
+            updateToggleBtn('toggleDjBtn', studioDjMode);
+        }
+
+        function renderLivePlayer(player, isBotInGuild) {
+            const box = document.getElementById('livePlayerContainer');
+            if (!isBotInGuild) {
+                box.innerHTML = `
+                    <div style="text-align:center; padding:18px;">
+                        <p style="color:var(--text-muted); margin-bottom:14px;">Swarika is not in this server yet.</p>
+                        <a href="/invite" target="_blank" class="btn btn-primary">➕ Invite Swarika to Server</a>
+                    </div>`;
+                return;
+            }
+            if (!player || !player.currentTrack) {
+                box.innerHTML = `
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+                        <div>
+                            <strong>Nothing playing right now</strong>
+                            <p style="color:var(--text-muted); font-size:0.86rem;">Use <code>/play</code> in Discord to start a session, then control it live from here.</p>
+                        </div>
+                        <button onclick="refreshStudioData()" class="ctrl-btn">🔄 Refresh</button>
+                    </div>`;
+                return;
+            }
+
+            const t = player.currentTrack;
+            const art = t.thumbnail || 'https://cdn.discordapp.com/embed/avatars/0.png';
+            const nextLoop = player.loopMode === 'off' ? 'track' : (player.loopMode === 'track' ? 'queue' : 'off');
+            const queueHtml = (player.queuePreview || []).length
+                ? player.queuePreview.map((q, i) => `
+                    <div class="queue-item">
+                        <span><strong>#${i + 1}</strong> ${App.escape(q.title)} <span style="color:var(--text-dim);">— ${App.escape(q.author)}</span></span>
+                        <span style="color:var(--text-muted);">${formatDuration(q.duration)}</span>
+                    </div>`).join('')
+                : '<p style="color:var(--text-dim); font-size:0.84rem;">Queue is empty after this track.</p>';
+
+            box.innerHTML = `
+                <div class="player-now">
+                    <img src="${art}" class="player-art" alt="Track Art" />
+                    <div style="flex:1; min-width:0;">
+                        <span class="badge ${player.isPaused ? 'badge-warning' : 'badge-success'}" style="margin-bottom:6px;">${player.isPaused ? '⏸️ Paused' : '▶️ Now Playing'}</span>
+                        <h4 style="font-size:1.1rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${App.escape(t.title)}</h4>
+                        <p style="color:var(--text-muted); font-size:0.85rem;">${App.escape(t.author)} • ${formatDuration(t.duration)}</p>
+                    </div>
+                    <button onclick="refreshStudioData()" class="ctrl-btn">🔄 Refresh</button>
+                </div>
+
+                <div class="player-controls">
+                    <button onclick="controlPlayer('togglePause')" class="ctrl-btn primary">${player.isPaused ? '▶️ Resume' : '⏸️ Pause'}</button>
+                    <button onclick="controlPlayer('skip')" class="ctrl-btn">⏭️ Skip</button>
+                    <button onclick="controlPlayer('shuffle')" class="ctrl-btn">🔀 Shuffle</button>
+                    <button onclick="controlPlayer('loop', '${nextLoop}')" class="ctrl-btn">🔁 Loop: ${player.loopMode}</button>
+                    <button onclick="controlPlayer('autoplay')" class="ctrl-btn">✨ Autoplay: ${player.autoplay ? 'ON' : 'OFF'}</button>
+                    <button onclick="controlPlayer('stop')" class="ctrl-btn" style="color:var(--accent-rose);">⏹️ Stop</button>
+                </div>
+
+                <div style="display:flex; align-items:center; gap:12px; margin-bottom:18px;">
+                    <span style="font-size:0.84rem; color:var(--text-muted);">🔊 Volume: <strong id="liveVolVal">${player.volume}%</strong></span>
+                    <input type="range" min="0" max="100" value="${player.volume}" style="flex:1; max-width:260px; accent-color:var(--accent-pink);"
+                        oninput="document.getElementById('liveVolVal').innerText = this.value + '%'"
+                        onchange="controlPlayer('volume', Number(this.value))" />
+                </div>
+
+                <div>
+                    <h5 style="font-size:0.88rem; color:var(--text-muted); margin-bottom:8px;">Up Next (${player.queueCount} tracks in queue)</h5>
+                    <div class="queue-list">${queueHtml}</div>
+                </div>
+            `;
+        }
+
+        async function controlPlayer(action, value = null) {
+            if (!currentGuildId) return;
+            try {
+                const res = await fetch(`/api/guilds/${currentGuildId}/player`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action, value })
+                });
+                const data = await res.json();
+                if (!res.ok || !data.success) {
+                    showToast(data.message || 'Player action failed.', 'error');
+                    return;
+                }
+                showToast(`Player updated (${action}).`, 'success');
+                await refreshStudioData();
+            } catch (e) {
+                showToast(e.message, 'error');
+            }
+        }
+
+        async function saveGuildSettings() {
+            if (!currentGuildId) return;
+            const payload = {
+                prefix: document.getElementById('settingPrefix').value.trim(),
+                defaultVolume: Number(document.getElementById('settingVolume').value),
+                djMode: studioDjMode,
+                language: document.getElementById('settingLanguage').value
+            };
+            try {
+                const res = await fetch(`/api/guilds/${currentGuildId}/settings`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                if (data.success) {
+                    showToast('Server settings saved!', 'success');
+                    const g = allGuilds.find(x => x.id === currentGuildId);
+                    if (g && payload.prefix) g.prefix = payload.prefix;
+                    filterAndRenderServers();
+                } else {
+                    showToast(data.message || 'Failed to save settings.', 'error');
+                }
+            } catch (e) {
+                showToast(e.message, 'error');
             }
         }
 
@@ -413,7 +1220,6 @@
                 banner: document.getElementById('brandBanner').value.trim(),
                 bio: document.getElementById('brandBio').value.trim()
             };
-
             try {
                 const res = await fetch(`/api/guilds/${currentGuildId}/branding`, {
                     method: 'POST',
@@ -421,13 +1227,10 @@
                     body: JSON.stringify(updates)
                 });
                 const data = await res.json();
-                if (data.success) {
-                    alert('Custom branding updated successfully!');
-                } else {
-                    alert('Error: ' + data.message);
-                }
+                if (data.success) showToast('Custom branding updated!', 'success');
+                else showToast(data.message || 'Failed to update branding.', 'error');
             } catch (e) {
-                alert('Failed to save branding: ' + e.message);
+                showToast('Failed to save branding: ' + e.message, 'error');
             }
         }
 
@@ -437,21 +1240,92 @@
                 const res = await fetch(`/api/guilds/${currentGuildId}/branding/reset`, { method: 'POST' });
                 const data = await res.json();
                 if (data.success) {
-                    alert('Branding reset.');
-                    openBrandingEditor(currentGuildId, document.getElementById('editorGuildName').innerText);
+                    showToast('Branding reset to default.', 'success');
+                    refreshStudioData();
                 }
             } catch (e) {
-                alert(e.message);
+                showToast(e.message, 'error');
             }
         }
 
         async function toggle247(guildId) {
+            if (!guildId) return;
             try {
                 const res = await fetch(`/api/guilds/${guildId}/247`, { method: 'POST' });
                 const data = await res.json();
-                alert(data.message || '24/7 status updated.');
+                if (data.success) {
+                    studio247Mode = Boolean(data.enabled);
+                    updateToggleBtn('toggle247Btn', studio247Mode);
+                    const g = allGuilds.find(x => x.id === guildId);
+                    if (g) g.twentyFourSeven = studio247Mode;
+                    filterAndRenderServers();
+                    showToast(data.message || '24/7 status updated.', 'success');
+                } else {
+                    showToast(data.message || 'Could not update 24/7 mode.', 'error');
+                }
             } catch (e) {
-                alert(e.message);
+                showToast(e.message, 'error');
+            }
+        }
+
+        async function loadMusicProfile() {
+            try {
+                const res = await fetch('/api/me/music-profile');
+                if (!res.ok) return;
+                const data = await res.json();
+
+                const artistsEl = document.getElementById('topArtistsContainer');
+                if (data.topArtists && data.topArtists.length) {
+                    const maxScore = Math.max(...data.topArtists.map(a => a.score), 1);
+                    artistsEl.innerHTML = data.topArtists.map(a => `
+                        <div class="taste-bar-row">
+                            <div class="taste-bar-head">
+                                <span>${App.escape(a.name)}</span>
+                                <span style="color:var(--text-muted);">${a.score}</span>
+                            </div>
+                            <div class="taste-bar-track">
+                                <div class="taste-bar-fill" style="width:${Math.min(100, Math.round((a.score / maxScore) * 100))}%"></div>
+                            </div>
+                        </div>`).join('');
+                }
+
+                const genresEl = document.getElementById('topGenresContainer');
+                if (data.topGenres && data.topGenres.length) {
+                    genresEl.innerHTML = data.topGenres.map(g => `<span class="genre-pill">${App.escape(g.name)} • ${g.score}</span>`).join('');
+                }
+
+                const langsEl = document.getElementById('topLanguagesContainer');
+                if (data.topLanguages && data.topLanguages.length) {
+                    langsEl.innerHTML = data.topLanguages.map(l => `<span class="genre-pill" style="background:rgba(6,182,212,0.14); border-color:rgba(6,182,212,0.35);">${App.escape(l.name)}</span>`).join('');
+                } else {
+                    langsEl.innerHTML = '<span style="color:var(--text-dim); font-size:0.84rem;">No language affinity recorded yet.</span>';
+                }
+
+                const histEl = document.getElementById('recentHistoryContainer');
+                if (data.recentHistory && data.recentHistory.length) {
+                    histEl.innerHTML = `<div class="queue-list" style="max-height:300px;">${data.recentHistory.map(h => `
+                        <div class="queue-item">
+                            <span>🎵 <strong>${App.escape(h.title || h.name || 'Track')}</strong> <span style="color:var(--text-dim);">— ${App.escape(h.artist || h.author || '')}</span></span>
+                            <span style="color:var(--text-muted); font-size:0.78rem;">${h.timestamp ? new Date(h.timestamp).toLocaleDateString() : ''}</span>
+                        </div>`).join('')}</div>`;
+                }
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        async function resetMusicProfile() {
+            if (!confirm('Reset your Autoplay 3.0 music taste profile and history?')) return;
+            try {
+                const res = await fetch('/api/me/music-profile/reset', { method: 'POST' });
+                const data = await res.json();
+                if (data.success) {
+                    showToast(data.message, 'success');
+                    loadMusicProfile();
+                    document.getElementById('kpiPlays').innerText = '0';
+                }
+            } catch (e) {
+                showToast(e.message, 'error');
             }
         }
 
@@ -460,6 +1334,7 @@
                 const res = await fetch('/api/tickets');
                 if (res.ok) {
                     const tickets = await res.json();
+                    document.getElementById('kpiTickets').innerText = tickets.length;
                     const container = document.getElementById('ticketListContainer');
                     if (tickets.length === 0) {
                         container.innerHTML = '<div class="card" style="text-align:center;"><p style="color:var(--text-muted);">No open or past support tickets found.</p></div>';
@@ -470,13 +1345,40 @@
                         <div class="card" style="margin-bottom:16px;">
                             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
                                 <h4 style="font-size:1.1rem;">${App.escape(t.subject)}</h4>
-                                <span class="badge ${t.status === 'open' ? 'badge-brand' : (t.status === 'resolved' ? 'badge-success' : 'badge-warning')}">${t.status}</span>
+                                <span class="badge ${t.status === 'open' ? 'badge-brand' : (t.status === 'resolved' ? 'badge-success' : 'badge-warning')}">${App.escape(t.status)}</span>
                             </div>
-                            <p style="color:var(--text-dim); font-size:0.85rem; margin-bottom:12px;">Category: ${t.type} • Ticket ID: ${t.id}</p>
-                            <p style="color:#cbd5e1; font-size:0.9rem;">${App.escape(t.messages[0]?.content || '')}</p>
+                            <p style="color:var(--text-dim); font-size:0.85rem; margin-bottom:12px;">Category: ${App.escape(t.type)} • Ticket ID: ${App.escape(t.id)}</p>
+                            <p style="color:#cbd5e1; font-size:0.9rem;">${App.escape(t.messages?.[0]?.content || '')}</p>
                         </div>
                     `).join('');
                 }
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        async function loadOrders() {
+            try {
+                const res = await fetch('/api/orders');
+                if (!res.ok) return;
+                const orders = await res.json();
+                const container = document.getElementById('ordersContainer');
+                if (!orders.length) {
+                    container.innerHTML = '<p style="color: var(--text-muted);">No prior billing transactions on this account.</p>';
+                    return;
+                }
+                container.innerHTML = orders.map(o => `
+                    <div style="display:flex; justify-content:space-between; align-items:center; padding:14px 0; border-bottom:1px solid var(--border-subtle); flex-wrap:wrap; gap:10px;">
+                        <div>
+                            <strong>${App.escape(o.productId || 'Premium Order')}</strong>
+                            <p style="color:var(--text-dim); font-size:0.82rem;">Order ID: ${App.escape(o.id || '--')} • ${o.createdAt ? new Date(o.createdAt).toLocaleString() : ''}</p>
+                        </div>
+                        <div style="display:flex; align-items:center; gap:10px;">
+                            <strong>$${Number(o.amount || 0).toFixed(2)}</strong>
+                            <span class="badge ${o.status === 'completed' ? 'badge-success' : 'badge-warning'}">${App.escape(o.status || 'pending')}</span>
+                        </div>
+                    </div>
+                `).join('');
             } catch (e) {
                 console.error(e);
             }
@@ -488,7 +1390,7 @@
             const message = document.getElementById('ticketMessage').value.trim();
 
             if (!subject || !message) {
-                alert('Please enter a subject and message.');
+                showToast('Please enter a subject and message.', 'error');
                 return;
             }
 
@@ -500,14 +1402,16 @@
                 });
                 const data = await res.json();
                 if (res.ok) {
-                    alert('Ticket created successfully!');
+                    showToast('Ticket created successfully!', 'success');
+                    document.getElementById('ticketSubject').value = '';
+                    document.getElementById('ticketMessage').value = '';
                     toggleNewTicketForm();
                     loadTickets();
                 } else {
-                    alert(data.message || 'Could not create ticket.');
+                    showToast(data.message || data.error || 'Could not create ticket.', 'error');
                 }
             } catch (e) {
-                alert(e.message);
+                showToast(e.message, 'error');
             }
         }
 
@@ -557,7 +1461,5 @@
             <span>Crafted for Discord communities with ❤️</span>
         </div>
     </footer>
-
-    <script src="/js/app.js"></script>
 </body>
 </html>
