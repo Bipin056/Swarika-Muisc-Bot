@@ -15,7 +15,9 @@ RUN addgroup -S botgroup && adduser -S botuser -G botgroup \
 
 USER botuser
 
-HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-  CMD node -e "process.exit(0)"
+EXPOSE 3000
 
-CMD ["npm", "start"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=25s --retries=3 \
+  CMD node -e "const p=process.env.PORT||process.env.WEB_PORT||3000;fetch('http://127.0.0.1:'+p+'/health').then(r=>process.exit(r.status===200||r.status===503?0:1)).catch(()=>process.exit(1))"
+
+CMD ["node", "index.js"]

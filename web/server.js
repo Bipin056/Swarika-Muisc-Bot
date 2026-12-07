@@ -60,6 +60,9 @@ class WebServer {
             throw new Error('[WebServer] SESSION_SECRET is required in production. Set a strong random secret in .env.');
         }
 
+        // Respect X-Forwarded-For / X-Forwarded-Proto behind Railway, Render, Heroku, or Nginx
+        this.app.set('trust proxy', 1);
+
         this.app.use(express.json({ limit: '256kb' }));
         this.app.use(express.urlencoded({ extended: true, limit: '256kb' }));
         const sessionSecret = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');

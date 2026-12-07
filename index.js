@@ -642,6 +642,18 @@ if (!client.options.intents?.has?.(GatewayIntentBits.MessageContent)) {
                 }
             } catch (_) {}
 
+            // Flush persistent stores & close HTTP server before exit
+            try {
+                require('./web/server').stop();
+            } catch (_) {}
+            try {
+                require('./src/PlatformDatabase').saveSync();
+            } catch (_) {}
+            try {
+                require('./utils/botState').save();
+                require('./utils/npGrants').save();
+            } catch (_) {}
+
             client.destroy();
             console.log(chalk.green('[System] Graceful shutdown completed. Exiting cleanly.'));
         } catch (err) {
@@ -666,10 +678,25 @@ if (!client.options.intents?.has?.(GatewayIntentBits.MessageContent)) {
         }
     }
 
+    // Fail-fast environment validation
+    function validateEnvironment() {
+        const missing = [];
+        if (!config.discord?.token) missing.push('DISCORD_TOKEN');
+        if (process.env.NODE_ENV === 'production' && !process.env.SESSION_SECRET) {
+            missing.push('SESSION_SECRET (required in production)');
+        }
+        if (missing.length > 0) {
+            console.error(chalk.red(`❌ Missing required environment variable(s): ${missing.join(', ')}`));
+            console.error(chalk.yellow('Copy .env.example to .env and fill in the required values before starting.'));
+            process.exit(1);
+        }
+    }
+
     // Initialize bot
     const init = async () => {
         try {
             console.log(chalk.blue('🤖 Starting Discord Music Bot...'));
+            validateEnvironment();
 
             // Check system dependencies at startup
             checkSystemDependencies();
