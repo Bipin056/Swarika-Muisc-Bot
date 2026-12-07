@@ -5,7 +5,7 @@ WORKDIR /app
 RUN apk add --no-cache ffmpeg python3 py3-pip ca-certificates
 
 COPY package*.json ./
-RUN npm ci --omit=dev --ignore-scripts
+RUN npm ci --omit=dev --ignore-scripts && npm rebuild youtube-dl-exec
 
 COPY . .
 
