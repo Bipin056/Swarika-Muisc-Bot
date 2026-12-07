@@ -43,7 +43,7 @@
     "cookie-parser": "^1.4.7",
     "discord.js": "^14.28.1",
     "dotenv": "^18.0.10",
-    "express": "^5.2.1",
+    "express": "^5.3.0",
     "ffmpeg-static": "^5.2.0",
     "ffprobe-static": "^3.1.0",
     "genius-lyrics": "^4.4.7",
