@@ -16,19 +16,48 @@ class TeamManager {
         this.cacheExpiry = 0;
         this.CACHE_TTL = 60 * 60 * 1000; // 1 Hour
 
-        // Canonical Team Definitions (loaded from .env OWNER_ID / OWNER_NAME)
+        // Canonical Team Definitions (loaded from .env OWNER_ID / OWNER_NAME + Core Team)
         const primaryOwner = process.env.OWNER_ID || process.env.BOT_OWNER_ID || '';
-        this.teamDefinitions = primaryOwner ? [
-            {
+        const defs = [];
+        if (primaryOwner) {
+            defs.push({
                 discordId: primaryOwner,
-                defaultName: process.env.OWNER_NAME || 'Bot Owner',
-                role: 'Developer • Core',
-                description: 'Project maintainer and bot operator.',
+                defaultName: process.env.OWNER_NAME || '29.xo',
+                role: 'Founder • Lead Developer',
+                description: 'Creator, lead architect, and primary operator of Swarika.',
                 discordUrl: `https://discord.com/users/${primaryOwner}`,
-                githubUrl: process.env.DEV_GITHUB_URL || null,
+                githubUrl: process.env.DEV_GITHUB_URL || 'https://github.com/Bipin056',
+                fallbackAvatar: null
+            });
+        }
+
+        const coreMembers = [
+            {
+                discordId: '1029788826106859572',
+                defaultName: 'soloxking_77',
+                role: 'Core Team • Management & Support',
+                description: 'Community operations, server support, and quality assurance.',
+                discordUrl: 'https://discord.com/users/1029788826106859572',
+                githubUrl: null,
+                fallbackAvatar: null
+            },
+            {
+                discordId: '1531120866577092668',
+                defaultName: 'waxxyy_01',
+                role: 'Core Team • Community & Testing',
+                description: 'Feature testing, community moderation, and user assistance.',
+                discordUrl: 'https://discord.com/users/1531120866577092668',
+                githubUrl: null,
                 fallbackAvatar: null
             }
-        ] : [];
+        ];
+
+        for (const m of coreMembers) {
+            if (!defs.some(d => d.discordId === m.discordId)) {
+                defs.push(m);
+            }
+        }
+        this.teamDefinitions = defs;
     }
 
     /**

@@ -15,11 +15,34 @@ window.App = {
     async init() {
         this.initMobileNav();
         this.initFAQ();
+        this.initScrollReveal();
         await this.loadAuthUser();
         await this.loadProducts();
         await this.initTeamSection();
         await this.initCommandBrowser();
         await this.initStatusPage();
+    },
+
+    initScrollReveal() {
+        const targets = document.querySelectorAll('.card, .diva-feature-row, .faq-item, .cta-banner, .team-card, .cmd-card, [data-reveal]');
+        if (!('IntersectionObserver' in window)) {
+            targets.forEach(el => el.classList.add('is-visible'));
+            return;
+        }
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('is-visible');
+                    observer.unobserve(entry.target);
+                }
+            });
+        }, { threshold: 0.08, rootMargin: '0px 0px -30px 0px' });
+
+        targets.forEach((el, idx) => {
+            el.classList.add('reveal-ready');
+            el.style.transitionDelay = `${Math.min(idx % 6, 5) * 45}ms`;
+            observer.observe(el);
+        });
     },
 
     initMobileNav() {
@@ -143,17 +166,21 @@ window.App = {
             if (res.ok) {
                 const data = await res.json();
                 if (data.team && data.team.length > 0) {
-                    teamGrid.innerHTML = data.team.map(m => `
-                        <div class="team-card">
+                    teamGrid.innerHTML = data.team.map(m => {
+                        const fallbackIdx = /^\d+$/.test(String(m.discordId)) ? Number(BigInt(m.discordId) % 5n) : 0;
+                        const avatar = m.avatarUrl || `https://cdn.discordapp.com/embed/avatars/${fallbackIdx}.png`;
+                        return `
+                        <div class="team-card reveal-ready is-visible">
                             <div class="team-avatar-container">
-                                <img src="${m.avatarUrl}" alt="${this.escape(m.name)}" class="team-avatar" />
+                                <img src="${avatar}" alt="${this.escape(m.name)}" class="team-avatar" onerror="this.src='https://cdn.discordapp.com/embed/avatars/0.png'" />
                             </div>
                             <h3 class="team-name">${this.escape(m.name)}</h3>
-                            <span class="badge ${m.role.includes('Core') ? 'badge-core' : 'badge-contributor'}">${this.escape(m.role)}</span>
+                            <p style="color:var(--accent-pink); font-size:0.84rem; font-weight:600; margin-bottom:8px;">@${this.escape(m.username || m.name)} • <code>${this.escape(m.discordId)}</code></p>
+                            <span class="badge ${m.role.includes('Founder') || m.role.includes('Developer') ? 'badge-core' : 'badge-contributor'}">${this.escape(m.role)}</span>
                             <p class="team-desc">${this.escape(m.description)}</p>
                             <div class="team-actions">
                                 <a href="${m.discordUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-discord">
-                                    Discord ↗
+                                    Discord Profile ↗
                                 </a>
                                 ${m.githubUrl ? `
                                     <a href="${m.githubUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-github">
@@ -162,7 +189,8 @@ window.App = {
                                 ` : ''}
                             </div>
                         </div>
-                    `).join('');
+                    `;
+                    }).join('');
                 }
             }
         } catch (e) {
@@ -250,7 +278,6 @@ window.App = {
                     <div class="cmd-card-header">
                         <span class="cmd-card-name">${this.escape(cmd.name)}</span>
                         <div class="cmd-card-badges">
-                            ${cmd.premium ? '<span class="badge badge-brand">Premium</span>' : ''}
                             <span class="badge" style="background:rgba(255,255,255,0.06); color:var(--text-muted);">${this.escape(cmd.category)}</span>
                         </div>
                     </div>

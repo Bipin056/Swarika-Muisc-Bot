@@ -20,7 +20,7 @@
                 <li><a href="/commands">Commands</a></li>
                 <li><a href="/status">Status</a></li>
                 <li><a href="/features">Features</a></li>
-                <li><a href="/premium">Premium</a></li>
+                <li><a href="/team">Team</a></li>
                 <li><a href="/docs">Docs</a></li>
             </ul>
             <div class="nav-actions">
@@ -44,7 +44,6 @@
             <li><a href="/commands">Commands</a></li>
             <li><a href="/status">Status</a></li>
             <li><a href="/features">Features</a></li>
-            <li><a href="/premium">Premium</a></li>
             <li><a href="/docs">Documentation</a></li>
             <li><a href="/team">Team</a></li>
         </ul>
@@ -281,8 +280,12 @@
                     <div style="font-size:0.8rem; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.06em;">Listeners</div>
                 </div>
                 <div>
-                    <div style="font-size:1.8rem; font-weight:800; color:#10b981;">24/7</div>
-                    <div style="font-size:0.8rem; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.06em;">High-Fidelity Audio</div>
+                    <div style="font-size:1.8rem; font-weight:800; color:#10b981;" id="ctaPlayers">--</div>
+                    <div style="font-size:0.8rem; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.06em;">Playing Live</div>
+                </div>
+                <div>
+                    <div style="font-size:1.8rem; font-weight:800; color:#fff;" id="ctaPing">--</div>
+                    <div style="font-size:0.8rem; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.06em;">Gateway Ping</div>
                 </div>
             </div>
             <a href="/invite" target="_blank" rel="noopener noreferrer" class="btn-pink-glass">
@@ -306,7 +309,6 @@
                 <h4>Pages</h4>
                 <ul class="footer-links">
                     <li><a href="/">Home</a></li>
-                    <li><a href="/premium">Premium</a></li>
                     <li><a href="/commands">Commands</a></li>
                     <li><a href="/features">Features</a></li>
                     <li><a href="/dashboard">Dashboard</a></li>
@@ -345,13 +347,13 @@
                     const data = await res.json();
                     const g = data.bot?.guilds ?? 0;
                     const u = data.bot?.users ?? 0;
-                    if (g > 0) {
-                        document.getElementById('ctaGuilds').innerText = g.toLocaleString() + '+';
-                        document.getElementById('liveGuildBadge').innerText = g.toLocaleString() + '+ Discord Servers';
-                    } else {
-                        document.getElementById('ctaGuilds').innerText = 'Online';
-                    }
-                    document.getElementById('ctaUsers').innerText = u > 0 ? u.toLocaleString() + '+' : 'Ready';
+                    const p = data.bot?.activePlayers ?? 0;
+                    const ping = data.bot?.ping || 'N/A';
+                    document.getElementById('ctaGuilds').innerText = g > 0 ? g.toLocaleString() : 'Online';
+                    document.getElementById('liveGuildBadge').innerText = g > 0 ? `${g.toLocaleString()} Discord Servers` : 'Discord Communities';
+                    document.getElementById('ctaUsers').innerText = u > 0 ? u.toLocaleString() : 'Ready';
+                    document.getElementById('ctaPlayers').innerText = p.toLocaleString();
+                    document.getElementById('ctaPing').innerText = ping;
                 }
             } catch (_) {}
         });

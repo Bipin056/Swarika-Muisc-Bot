@@ -1,209 +1,191 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Swarika — Service Status & Infrastructure Health</title>
-    <meta name="description" content="Live operational status for Swarika Discord bot, audio pipelines, voice gateways, and APIs.">
-    <link rel="canonical" href="https://swarika.app/status">
+    <title>Live System Status — Swarika</title>
+    <meta name="description" content="Real-time gateway latency, active voice players, Lavalink audio node health, and uptime for Swarika.">
     <link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
 
-    <!-- Navigation Bar -->
     <nav class="navbar">
         <div class="nav-container">
             <a href="/" class="nav-logo">
-                <div class="logo-badge">🎵</div>
+                <img src="/img/swarika-avatar.jpg" alt="Swarika" style="width:32px; height:32px; border-radius:50%; object-fit:cover; border:2px solid rgba(236,72,153,0.7);" onerror="this.style.display='none'" />
                 <span>Swarika<span style="color:var(--accent-pink);">.</span></span>
             </a>
             <ul class="nav-links">
-                <li><a href="/">Home</a></li>
-                <li><a href="/features">Features</a></li>
                 <li><a href="/commands">Commands</a></li>
+                <li><a href="/status" class="active">Status</a></li>
+                <li><a href="/features">Features</a></li>
                 <li><a href="/team">Team</a></li>
                 <li><a href="/docs">Docs</a></li>
-                <li><a href="/status" class="active">Status</a></li>
             </ul>
             <div class="nav-actions">
-                <a href="https://discord.gg/HmF4ysfae4" target="_blank" rel="noopener noreferrer" class="btn btn-secondary" style="padding: 8px 16px; font-size: 0.9rem;">
-                    Support Server ↗
-                </a>
-                <div id="userNav">
-                    <a href="/auth/discord" class="btn btn-primary" style="padding: 8px 18px; font-size: 0.9rem;">
-                        Login with Discord
-                    </a>
-                </div>
+                <a href="/invite" target="_blank" rel="noopener noreferrer" class="btn-pink-glass" style="padding: 8px 16px; font-size: 0.85rem;">Add to Discord</a>
+                <div id="userNav"><a href="/auth/discord" class="btn-dark-glass" style="padding: 8px 16px; font-size: 0.85rem;">Login</a></div>
                 <button class="nav-hamburger" id="navHamburger" aria-label="Toggle Navigation">☰</button>
             </div>
         </div>
     </nav>
 
-    <!-- Mobile Drawer -->
     <div class="mobile-drawer" id="mobileDrawer">
         <ul class="mobile-nav-links">
             <li><a href="/">Home</a></li>
-            <li><a href="/features">Features</a></li>
             <li><a href="/commands">Commands</a></li>
+            <li><a href="/status">Status</a></li>
+            <li><a href="/features">Features</a></li>
             <li><a href="/team">Team</a></li>
-            <li><a href="/docs">Documentation</a></li>
-            <li><a href="/status" class="active">System Status</a></li>
-            <li><a href="/premium">Premium Information</a></li>
+            <li><a href="/docs">Docs</a></li>
         </ul>
-        <div style="height: 1px; background: var(--border-subtle); margin: 8px 0;"></div>
-        <div id="mobileUserNav">
-            <a href="/auth/discord" class="btn btn-primary" style="width:100%;">Login with Discord</a>
-        </div>
-        <a href="/invite" target="_blank" class="btn btn-secondary" style="width:100%;">➕ Add to Discord</a>
-        <a href="https://discord.gg/HmF4ysfae4" target="_blank" class="btn btn-outline" style="width:100%;">💬 Support Server</a>
+        <div style="height:1px; background:var(--border-subtle); margin:8px 0;"></div>
+        <div id="mobileUserNav"><a href="/auth/discord" class="btn btn-primary" style="width:100%;">Login with Discord</a></div>
+        <a href="/invite" target="_blank" class="btn-pink-glass" style="width:100%;">➕ Add to Discord</a>
     </div>
 
-    <!-- Header -->
-    <header class="hero" style="padding-bottom: 30px;">
-        <span class="badge badge-brand">Infrastructure Telemetry</span>
-        <h1>Service <span class="gradient-text">Status</span></h1>
-        <p>Real-time health and operational status of Swarika’s bot cluster, voice pipelines, and background services.</p>
-    </header>
+    <section class="hero" style="padding-top: 64px; padding-bottom: 24px;">
+        <span class="badge badge-success" id="overallHealthBadge" style="margin-bottom: 14px;"><span class="live-dot" style="margin-right:6px;"></span> Checking Live Telemetry...</span>
+        <h1 style="font-size: clamp(2.2rem, 4.5vw, 3.5rem);">Live Bot <span style="color:#ec4899;">Telemetry</span></h1>
+        <p style="color:var(--text-muted); max-width:620px; margin:12px auto 0;">
+            Real-time data directly from Swarika's Discord gateway, Lavalink nodes, and player instances. Auto-refreshes every 15 seconds.
+        </p>
+    </section>
 
-    <div class="container" style="max-width: 960px;">
-        <!-- Status Header Card -->
-        <div class="card" style="margin-bottom: 32px; text-align: center; padding: 44px 24px; border-color: rgba(16, 185, 129, 0.4); background: rgba(16, 185, 129, 0.04);">
-            <span style="font-size: 3rem;">🟢</span>
-            <h2 style="font-size: 2rem; margin: 12px 0 6px;">All Core Systems Operational</h2>
-            <p style="color: var(--text-muted); font-size: 0.95rem;">All audio nodes, voice gateways, and APIs are operating normally.</p>
-            
-            <div style="display:flex; justify-content:center; gap:32px; margin-top:24px; flex-wrap:wrap;">
-                <div>
-                    <span style="font-size:0.8rem; text-transform:uppercase; color:var(--text-dim); display:block;">Gateway Heartbeat</span>
-                    <strong id="botPingVal" style="font-size:1.3rem; color:var(--accent-emerald);">~38ms</strong>
-                </div>
-                <div>
-                    <span style="font-size:0.8rem; text-transform:uppercase; color:var(--text-dim); display:block;">Voice Encryption</span>
-                    <strong style="font-size:1.3rem; color:#fff;">DAVE / RTC</strong>
-                </div>
-                <div>
-                    <span style="font-size:0.8rem; text-transform:uppercase; color:var(--text-dim); display:block;">Audio Pipeline</span>
-                    <strong style="font-size:1.3rem; color:#fff;">Lossless Opus</strong>
-                </div>
+    <div class="container" style="max-width: 1120px; padding-top: 12px;">
+        <!-- Live Telemetry Grid -->
+        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:16px; margin-bottom:28px;">
+            <div class="card" style="padding:20px;">
+                <div style="font-size:0.78rem; color:var(--text-dim); text-transform:uppercase; font-weight:700;">Gateway Ping</div>
+                <div style="font-size:1.85rem; font-weight:800; color:var(--accent-emerald); margin:6px 0;" id="statPing">--</div>
+                <div style="font-size:0.8rem; color:var(--text-muted);" id="statBotTag">Swarika Gateway</div>
+            </div>
+            <div class="card" style="padding:20px;">
+                <div style="font-size:0.78rem; color:var(--text-dim); text-transform:uppercase; font-weight:700;">Active Servers</div>
+                <div style="font-size:1.85rem; font-weight:800; color:#fff; margin:6px 0;" id="statGuilds">--</div>
+                <div style="font-size:0.8rem; color:var(--text-muted);" id="statUsers">-- listeners</div>
+            </div>
+            <div class="card" style="padding:20px;">
+                <div style="font-size:0.78rem; color:var(--text-dim); text-transform:uppercase; font-weight:700;">Live Voice Players</div>
+                <div style="font-size:1.85rem; font-weight:800; color:#f472b6; margin:6px 0;" id="statPlayers">--</div>
+                <div style="font-size:0.8rem; color:var(--text-muted);" id="statTracksPlayed">-- total tracks indexed</div>
+            </div>
+            <div class="card" style="padding:20px;">
+                <div style="font-size:0.78rem; color:var(--text-dim); text-transform:uppercase; font-weight:700;">Process Uptime &amp; RAM</div>
+                <div style="font-size:1.85rem; font-weight:800; color:#fff; margin:6px 0;" id="statUptime">--</div>
+                <div style="font-size:0.8rem; color:var(--text-muted);" id="statMemory">-- MB RSS</div>
             </div>
         </div>
 
-        <!-- Service Component List -->
-        <div class="card" style="margin-bottom: 32px;">
-            <h3 style="margin-bottom: 20px; font-size: 1.3rem;">Service Health Breakdown</h3>
-            <div id="servicesList" style="display: flex; flex-direction: column; gap: 14px;">
-                <!-- Dynamically hydrated from /api/status -->
-                <div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; background: rgba(0,0,0,0.25); border-radius: var(--radius-sm); border: 1px solid var(--border-subtle);">
-                    <div>
-                        <span style="font-weight: 600; color: #fff; display: block;">🤖 Discord Bot Gateway</span>
-                        <span style="font-size: 0.8rem; color: var(--text-dim);">Realtime gateway connection to Discord API v10</span>
-                    </div>
-                    <span class="badge badge-success">● Operational</span>
-                </div>
-                <div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; background: rgba(0,0,0,0.25); border-radius: var(--radius-sm); border: 1px solid var(--border-subtle);">
-                    <div>
-                        <span style="font-weight: 600; color: #fff; display: block;">⚡ Audio Engine & Search Pipeline</span>
-                        <span style="font-size: 0.8rem; color: var(--text-dim);">YouTube stream resolution & audio cache</span>
-                    </div>
-                    <span class="badge badge-success">● Operational</span>
-                </div>
-                <div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; background: rgba(0,0,0,0.25); border-radius: var(--radius-sm); border: 1px solid var(--border-subtle);">
-                    <div>
-                        <span style="font-weight: 600; color: #fff; display: block;">🛡️ Spotify Metadata Resolver</span>
-                        <span style="font-size: 0.8rem; color: var(--text-dim);">OAuth token rotation & track metadata</span>
-                    </div>
-                    <span class="badge badge-success">● Operational</span>
-                </div>
-                <div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; background: rgba(0,0,0,0.25); border-radius: var(--radius-sm); border: 1px solid var(--border-subtle);">
-                    <div>
-                        <span style="font-weight: 600; color: #fff; display: block;">🔊 Voice Connectivity (DAVE / RTC)</span>
-                        <span style="font-size: 0.8rem; color: var(--text-dim);">End-to-end encrypted audio stream</span>
-                    </div>
-                    <span class="badge badge-success">● Operational</span>
-                </div>
-                <div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; background: rgba(0,0,0,0.25); border-radius: var(--radius-sm); border: 1px solid var(--border-subtle);">
-                    <div>
-                        <span style="font-weight: 600; color: #fff; display: block;">🌐 Web Services & API</span>
-                        <span style="font-size: 0.8rem; color: var(--text-dim);">Dashboard, documentation & REST APIs</span>
-                    </div>
-                    <span class="badge badge-success">● Operational</span>
-                </div>
-                <div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; background: rgba(0,0,0,0.25); border-radius: var(--radius-sm); border: 1px solid var(--border-subtle);">
-                    <div>
-                        <span style="font-weight: 600; color: #fff; display: block;">💾 Platform Database Cluster</span>
-                        <span style="font-size: 0.8rem; color: var(--text-dim);">Persistent lowdb JSON store</span>
-                    </div>
-                    <span class="badge badge-success">● Operational</span>
+        <!-- Service Matrix -->
+        <div class="card" style="margin-bottom:24px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:18px;">
+                <h3 style="font-size:1.3rem;">Subsystem Health</h3>
+                <div style="display:flex; align-items:center; gap:12px;">
+                    <span style="font-size:0.82rem; color:var(--text-dim);" id="lastUpdatedText">Last updated: --</span>
+                    <button type="button" onclick="loadLiveStatus()" class="btn-dark-glass" style="padding:6px 14px; font-size:0.82rem;">🔄 Refresh</button>
                 </div>
             </div>
-        </div>
-
-        <!-- Incident Report -->
-        <div class="card" style="margin-bottom: 32px;">
-            <h3 style="margin-bottom: 12px; font-size: 1.25rem;">Maintenance & Incidents</h3>
-            <p style="color: var(--text-muted); font-size: 0.95rem; line-height: 1.6;">
-                No unresolved service incidents. Our clusters are continuously monitored to maintain 99.9% audio playback uptime.
-            </p>
-        </div>
-
-        <!-- Support Banner -->
-        <div class="team-support-card">
-            <div>
-                <h3 style="font-size: 1.35rem; color: #fff; margin-bottom: 6px;">Experiencing Issues?</h3>
-                <p style="color: var(--text-muted); font-size: 0.95rem;">
-                    Report unexpected downtime or ask our community engineers in our official support server.
-                </p>
-            </div>
-            <a href="https://discord.gg/HmF4ysfae4" target="_blank" rel="noopener noreferrer" class="btn btn-primary" style="padding: 12px 28px; white-space: nowrap;">
-                Join Support Server ↗
-            </a>
+            <div id="servicesGrid" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap:14px;"></div>
         </div>
     </div>
 
-    <!-- Footer -->
     <footer class="footer">
         <div class="footer-container">
             <div class="footer-col">
-                <div class="nav-logo" style="margin-bottom:14px;">
-                    <div class="logo-badge">🎵</div>
-                    <span>Swarika<span style="color:var(--accent-pink);">.</span></span>
-                </div>
-                <p style="color:var(--text-muted); font-size:0.9rem;">
-                    Powerful music for your Discord community. High-fidelity audio, instant search, and premium customization.
-                </p>
+                <div class="nav-logo" style="margin-bottom:14px;"><span>Swarika<span style="color:var(--accent-pink);">.</span></span></div>
+                <p style="color:var(--text-muted); font-size:0.9rem;">High-quality Discord music bot with Lavalink v4, Autoplay 3.0, audio filters, and live web controls.</p>
             </div>
             <div class="footer-col">
-                <h4>Navigation</h4>
+                <h4>Pages</h4>
                 <ul class="footer-links">
-                    <li><a href="/features">Features</a></li>
+                    <li><a href="/">Home</a></li>
                     <li><a href="/commands">Commands</a></li>
-                    <li><a href="/team">Team</a></li>
-                    <li><a href="/docs">Docs</a></li>
-                    <li><a href="/status">Status</a></li>
+                    <li><a href="/features">Features</a></li>
+                    <li><a href="/dashboard">Dashboard</a></li>
                 </ul>
             </div>
             <div class="footer-col">
-                <h4>Community</h4>
+                <h4>Support</h4>
                 <ul class="footer-links">
-                    <li><a href="https://discord.gg/HmF4ysfae4" target="_blank" rel="noopener noreferrer">Support Server</a></li>
-                    <li><a href="/invite" target="_blank" rel="noopener noreferrer">Add Swarika</a></li>
-                    <li><a href="/premium">Premium Info</a></li>
+                    <li><a href="https://discord.gg/HmF4ysfae4" target="_blank" rel="noopener noreferrer">Discord Server</a></li>
+                    <li><a href="/status">Status</a></li>
+                    <li><a href="/docs">Docs</a></li>
+                    <li><a href="/team">Team</a></li>
                 </ul>
             </div>
             <div class="footer-col">
                 <h4>Legal</h4>
                 <ul class="footer-links">
-                    <li><a href="/privacy">Privacy Policy</a></li>
                     <li><a href="/terms">Terms of Service</a></li>
+                    <li><a href="/privacy">Privacy Policy</a></li>
+                    <li><a href="mailto:bipin29072008@gmail.com">Contact Us</a></li>
                 </ul>
             </div>
         </div>
         <div class="footer-bottom">
             <span>© 2026 Swarika. All rights reserved.</span>
-            <span>Crafted for Discord communities with ❤️</span>
+            <span>Crafted by 29.xo for Discord communities ❤️</span>
         </div>
     </footer>
 
     <script src="/js/app.js"></script>
+    <script>
+        function fmtUptime(sec) {
+            const s = Number(sec) || 0;
+            const d = Math.floor(s / 86400);
+            const h = Math.floor((s % 86400) / 3600);
+            const m = Math.floor((s % 3600) / 60);
+            if (d > 0) return `${d}d ${h}h`;
+            if (h > 0) return `${h}h ${m}m`;
+            return `${m}m ${s % 60}s`;
+        }
+
+        async function loadLiveStatus() {
+            try {
+                const res = await fetch('/api/status');
+                if (!res.ok) return;
+                const data = await res.json();
+                const b = data.bot || {};
+
+                const badge = document.getElementById('overallHealthBadge');
+                if (b.ready) {
+                    badge.className = 'badge badge-success';
+                    badge.innerHTML = '<span class="live-dot" style="margin-right:6px;"></span> All Systems Operational';
+                } else {
+                    badge.className = 'badge badge-warning';
+                    badge.innerText = '⚠️ Bot Gateway Offline / Standby';
+                }
+
+                document.getElementById('statPing').innerText = b.ping || 'N/A';
+                document.getElementById('statBotTag').innerText = b.tag || 'Swarika Gateway';
+                document.getElementById('statGuilds').innerText = (b.guilds ?? 0).toLocaleString();
+                document.getElementById('statUsers').innerText = `${(b.users ?? 0).toLocaleString()} listeners`;
+                document.getElementById('statPlayers').innerText = (b.activePlayers ?? 0).toLocaleString();
+                document.getElementById('statTracksPlayed').innerText = `${(b.totalTracksPlayed ?? 0).toLocaleString()} tracks indexed`;
+                document.getElementById('statUptime').innerText = fmtUptime(b.uptimeSec);
+                document.getElementById('statMemory').innerText = `${b.memoryRssMb ?? '--'} MB RSS`;
+                document.getElementById('lastUpdatedText').innerText = `Last updated: ${new Date().toLocaleTimeString()}`;
+
+                const grid = document.getElementById('servicesGrid');
+                grid.innerHTML = (data.services || []).map(s => `
+                    <div style="padding:16px; border-radius:14px; background:rgba(255,255,255,0.03); border:1px solid var(--border-subtle); display:flex; justify-content:space-between; align-items:flex-start; gap:12px;">
+                        <div>
+                            <strong style="font-size:0.95rem;">${App.escape(s.name)}</strong>
+                            <p style="font-size:0.82rem; color:var(--text-muted); margin-top:4px;">${App.escape(s.desc)}</p>
+                        </div>
+                        <span class="badge ${s.status === 'operational' ? 'badge-success' : 'badge-warning'}">${App.escape(s.status)}</span>
+                    </div>
+                `).join('');
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadLiveStatus();
+            setInterval(loadLiveStatus, 15000);
+        });
+    </script>
 </body>
 </html>

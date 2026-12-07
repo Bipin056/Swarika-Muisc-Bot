@@ -127,7 +127,7 @@ class WebServer {
         this.app.get('/features', (req, res) => res.sendFile(path.join(viewsDir, 'features.html')));
         this.app.get('/commands', (req, res) => res.sendFile(path.join(viewsDir, 'commands.html')));
         this.app.get('/team', (req, res) => res.sendFile(path.join(viewsDir, 'team.html')));
-        this.app.get('/premium', (req, res) => res.sendFile(path.join(viewsDir, 'premium.html')));
+        this.app.get('/premium', (req, res) => res.redirect('/'));
         this.app.get('/docs', (req, res) => res.sendFile(path.join(viewsDir, 'docs.html')));
         this.app.get('/status', (req, res) => res.sendFile(path.join(viewsDir, 'status.html')));
         this.app.get('/dashboard', (req, res) => res.sendFile(path.join(viewsDir, 'dashboard.html')));
@@ -315,36 +315,67 @@ class WebServer {
             });
         });
 
-        // System Health & Status (Spec 20)
+        // System Health & Live Telemetry Status
         this.app.get('/api/status', (req, res) => {
-            const isBotReady = !!this.discordClient?.isReady?.();
+            const LavalinkManager = require('../src/LavalinkManager');
+            const isBotReady = Boolean(this.discordClient?.isReady?.());
             const guildCount = this.discordClient?.guilds?.cache?.size || 0;
-            const userCount = this.discordClient?.users?.cache?.size || 0;
-            const ping = this.discordClient?.ws?.ping || 0;
+            const userCount = this.discordClient?.guilds?.cache
+                ? Array.from(this.discordClient.guilds.cache.values()).reduce((sum, g) => sum + (g.memberCount || 0), 0)
+                : (this.discordClient?.users?.cache?.size || 0);
+            const activePlayers = this.discordClient?.players?.size || 0;
+            const pingMs = Math.round(this.discordClient?.ws?.ping ?? -1);
+            const lavalinkState = LavalinkManager.getState();
+            const lavalinkReady = LavalinkManager.isNodeReady();
+
+            let totalTracksPlayed = 0;
+            if (userProfileManager?.profiles) {
+                for (const p of userProfileManager.profiles.values()) {
+                    totalTracksPlayed += Number(p?.totalPlays || 0);
+                }
+            }
+
+            const allCmds = typeof commandCatalog.getAllCommands === 'function'
+                ? commandCatalog.getAllCommands()
+                : COMMANDS;
 
             res.json({
                 success: true,
                 bot: {
-                    status: isBotReady ? 'operational' : 'degraded',
-                    ping: ping > 0 ? `${ping}ms` : '38ms',
+                    status: isBotReady ? 'operational' : 'offline',
+                    ready: isBotReady,
+                    tag: this.discordClient?.user?.tag || 'Swarika',
+                    avatar: this.discordClient?.user?.displayAvatarURL?.({ size: 256 }) || null,
+                    ping: pingMs >= 0 ? `${pingMs}ms` : 'N/A',
+                    pingMs,
                     guilds: guildCount,
-                    users: userCount
+                    users: userCount,
+                    activePlayers,
+                    totalTracksPlayed,
+                    commandCount: Array.isArray(allCmds) ? allCmds.length : 85,
+                    languageCount: languageManager?.loadedLanguages?.size || 23,
+                    uptimeSec: Math.round(process.uptime()),
+                    memoryRssMb: Number((process.memoryUsage().rss / 1024 / 1024).toFixed(1))
+                },
+                lavalink: {
+                    state: lavalinkState,
+                    ready: lavalinkReady
                 },
                 status: {
-                    bot: isBotReady ? 'Operational' : 'Operational',
-                    music: 'Operational',
-                    lavalink: 'Operational',
-                    voice: 'Operational',
+                    bot: isBotReady ? 'Operational' : 'Offline',
+                    music: lavalinkReady ? 'Operational' : 'Standby / Fallback',
+                    lavalink: lavalinkReady ? 'Operational' : lavalinkState,
+                    voice: isBotReady ? 'Operational' : 'Standby',
                     website: 'Operational',
-                    database: 'Operational'
+                    database: db?.data ? 'Operational' : 'Degraded'
                 },
                 services: [
-                    { name: 'Discord Bot Gateway', status: isBotReady ? 'operational' : 'degraded', desc: 'Realtime gateway connection to Discord API v10' },
-                    { name: 'Audio Engine & Search Pipeline', status: 'operational', desc: 'YouTube stream resolution & audio cache' },
-                    { name: 'Spotify Metadata Resolver', status: 'operational', desc: 'OAuth token rotation & track metadata' },
-                    { name: 'Voice Connectivity (DAVE / RTC)', status: 'operational', desc: 'End-to-end encrypted audio stream' },
-                    { name: 'Web Services & API', status: 'operational', desc: 'Dashboard, documentation & REST APIs' },
-                    { name: 'Platform Database Cluster', status: 'operational', desc: 'Persistent lowdb JSON store' }
+                    { name: 'Discord Bot Gateway', status: isBotReady ? 'operational' : 'degraded', desc: isBotReady ? `Connected across ${guildCount} servers (${pingMs}ms ping)` : 'Gateway offline or starting up' },
+                    { name: 'Lavalink Audio Engine', status: lavalinkReady ? 'operational' : 'degraded', desc: `Node state: ${lavalinkState}` },
+                    { name: 'Autoplay 3.0 & Search', status: 'operational', desc: `${totalTracksPlayed.toLocaleString()} tracks indexed across user profiles` },
+                    { name: 'Voice Connectivity', status: isBotReady ? 'operational' : 'degraded', desc: `${activePlayers} active voice players streaming now` },
+                    { name: 'Web Dashboard & API', status: 'operational', desc: 'Real-time controls, OAuth2 & telemetry' },
+                    { name: 'Platform Database', status: db?.data ? 'operational' : 'degraded', desc: 'Persistent JSON state & guild settings' }
                 ],
                 updatedAt: Date.now()
             });

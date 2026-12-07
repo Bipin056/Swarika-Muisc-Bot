@@ -1,162 +1,107 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Swarika — Team</title>
-    <meta name="description" content="Meet the developers and contributors behind Swarika.">
-    <link rel="canonical" href="https://swarika.app/team">
+    <title>Team — Swarika</title>
+    <meta name="description" content="Meet the developers and core team behind Swarika Music Bot.">
     <link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
 
-    <!-- Navigation Bar -->
     <nav class="navbar">
         <div class="nav-container">
             <a href="/" class="nav-logo">
-                <div class="logo-badge">🎵</div>
+                <img src="/img/swarika-avatar.jpg" alt="Swarika" style="width:32px; height:32px; border-radius:50%; object-fit:cover; border:2px solid rgba(236,72,153,0.7);" onerror="this.style.display='none'" />
                 <span>Swarika<span style="color:var(--accent-pink);">.</span></span>
             </a>
             <ul class="nav-links">
-                <li><a href="/">Home</a></li>
-                <li><a href="/features">Features</a></li>
                 <li><a href="/commands">Commands</a></li>
+                <li><a href="/status">Status</a></li>
+                <li><a href="/features">Features</a></li>
                 <li><a href="/team" class="active">Team</a></li>
                 <li><a href="/docs">Docs</a></li>
-                <li><a href="/status">Status</a></li>
             </ul>
             <div class="nav-actions">
-                <a href="https://discord.gg/HmF4ysfae4" target="_blank" rel="noopener noreferrer" class="btn btn-secondary" style="padding: 8px 16px; font-size: 0.9rem;">
-                    Support Server ↗
-                </a>
-                <div id="userNav">
-                    <a href="/auth/discord" class="btn btn-primary" style="padding: 8px 18px; font-size: 0.9rem;">
-                        Login with Discord
-                    </a>
-                </div>
+                <a href="/invite" target="_blank" rel="noopener noreferrer" class="btn-pink-glass" style="padding: 8px 16px; font-size: 0.85rem;">Add to Discord</a>
+                <div id="userNav"><a href="/auth/discord" class="btn-dark-glass" style="padding: 8px 16px; font-size: 0.85rem;">Login</a></div>
                 <button class="nav-hamburger" id="navHamburger" aria-label="Toggle Navigation">☰</button>
             </div>
         </div>
     </nav>
 
-    <!-- Mobile Drawer -->
     <div class="mobile-drawer" id="mobileDrawer">
         <ul class="mobile-nav-links">
             <li><a href="/">Home</a></li>
-            <li><a href="/features">Features</a></li>
             <li><a href="/commands">Commands</a></li>
-            <li><a href="/team" class="active">Team</a></li>
-            <li><a href="/docs">Documentation</a></li>
-            <li><a href="/status">System Status</a></li>
-            <li><a href="/premium">Premium Information</a></li>
+            <li><a href="/status">Status</a></li>
+            <li><a href="/features">Features</a></li>
+            <li><a href="/team">Team</a></li>
+            <li><a href="/docs">Docs</a></li>
         </ul>
-        <div style="height: 1px; background: var(--border-subtle); margin: 8px 0;"></div>
-        <div id="mobileUserNav">
-            <a href="/auth/discord" class="btn btn-primary" style="width:100%;">Login with Discord</a>
-        </div>
-        <a href="/invite" target="_blank" class="btn btn-secondary" style="width:100%;">➕ Add to Discord</a>
+        <div style="height:1px; background:var(--border-subtle); margin:8px 0;"></div>
+        <div id="mobileUserNav"><a href="/auth/discord" class="btn btn-primary" style="width:100%;">Login with Discord</a></div>
+        <a href="/invite" target="_blank" class="btn-pink-glass" style="width:100%;">➕ Add to Discord</a>
     </div>
 
-    <!-- Team Header -->
-    <header class="hero" style="padding-bottom: 20px;">
-        <span class="badge badge-brand">Creators & Engineers</span>
-        <h1>Meet the <span class="gradient-text">Team</span></h1>
-        <p>The people behind Swarika, dedicated to delivering an unmatched music bot experience for communities across Discord.</p>
-    </header>
+    <section class="hero" style="padding-top: 64px; padding-bottom: 24px;">
+        <span class="badge badge-brand" style="margin-bottom: 14px;">👥 People Behind Swarika</span>
+        <h1 style="font-size: clamp(2.2rem, 4.5vw, 3.5rem);">Meet the <span style="color:#ec4899;">Core Team</span></h1>
+        <p style="color:var(--text-muted); max-width:620px; margin:12px auto 0;">
+            Live Discord profiles of the developers and community leads keeping Swarika fast, reliable, and fun.
+        </p>
+    </section>
 
-    <!-- Team Content -->
-    <div class="container" style="max-width: 1000px;">
-        <div class="team-grid" id="teamGrid">
-            <!-- Core Developer Card (Spec 28) -->
-            <div class="team-card">
-                <div class="team-avatar-container">
-                    <img src="https://cdn.discordapp.com/avatars/YOUR_OWNER_ID/faa6674609f5412cbec92d5659a64e57.webp" alt="Core Developer" class="team-avatar" />
-                </div>
-                <h3 class="team-name">29.xo</h3>
-                <span class="badge badge-core">Developer • Core</span>
-                <p class="team-desc">
-                    The core developer behind Swarika, responsible for the project's architecture, features, development, and overall direction.
-                </p>
-                <div class="team-actions">
-                    <a href="https://discord.com/users/YOUR_OWNER_ID" target="_blank" rel="noopener noreferrer" class="btn btn-discord">
-                        Discord ↗
-                    </a>
-                </div>
-            </div>
-
-            <!-- Contributor Card (Spec 29) -->
-            <div class="team-card">
-                <div class="team-avatar-container">
-                    <img src="https://cdn.discordapp.com/avatars/1029788826106859572/ed6ce572aafd2fdccdcefc89cee8a137.webp" alt="Adi" class="team-avatar" />
-                </div>
-                <h3 class="team-name">Adi</h3>
-                <span class="badge badge-contributor">Contributor</span>
-                <p class="team-desc">
-                    A valued contributor helping shape and improve the Swarika project.
-                </p>
-                <div class="team-actions">
-                    <a href="https://discord.com/users/1029788826106859572" target="_blank" rel="noopener noreferrer" class="btn btn-discord">
-                        Discord ↗
-                    </a>
-                </div>
+    <div class="container" style="max-width: 1120px; padding-top: 12px;">
+        <div id="teamGrid" class="grid-3">
+            <div class="card" style="grid-column:1/-1; text-align:center; padding:48px;">
+                <p style="color:var(--text-muted);">Fetching live Discord team profiles...</p>
             </div>
         </div>
 
-        <!-- Team Support Card (Spec 38) -->
-        <div class="team-support-card">
-            <div>
-                <h3 style="font-size: 1.4rem; color: #fff; margin-bottom: 6px;">Need Help with Swarika?</h3>
-                <p style="color: var(--text-muted); font-size: 0.95rem;">
-                    Have a question, found an issue, or need assistance? Join our Official Support Server and connect with our team.
-                </p>
-            </div>
-            <a href="https://discord.gg/HmF4ysfae4" target="_blank" rel="noopener noreferrer" class="btn btn-primary" style="padding: 12px 28px; white-space: nowrap;">
-                Join Support Server ↗
-            </a>
+        <div class="cta-banner" style="margin-top: 56px;">
+            <h2 style="font-size: clamp(1.6rem, 3vw, 2.2rem); margin-bottom: 10px;">Want to Connect With Us?</h2>
+            <p style="color:var(--text-muted); max-width:540px; margin:0 auto 24px;">Join the official Swarika Support Server for help, suggestions, or community hangouts.</p>
+            <a href="https://discord.gg/HmF4ysfae4" target="_blank" rel="noopener noreferrer" class="btn-pink-glass">Join Support Server ↗</a>
         </div>
     </div>
 
-    <!-- Footer -->
     <footer class="footer">
         <div class="footer-container">
             <div class="footer-col">
-                <div class="nav-logo" style="margin-bottom:14px;">
-                    <div class="logo-badge">🎵</div>
-                    <span>Swarika<span style="color:var(--accent-pink);">.</span></span>
-                </div>
-                <p style="color:var(--text-muted); font-size:0.9rem;">
-                    Powerful music for your Discord community. High-fidelity audio, instant search, and premium customization.
-                </p>
+                <div class="nav-logo" style="margin-bottom:14px;"><span>Swarika<span style="color:var(--accent-pink);">.</span></span></div>
+                <p style="color:var(--text-muted); font-size:0.9rem;">High-quality Discord music bot with Lavalink v4, Autoplay 3.0, audio filters, and live web controls.</p>
             </div>
             <div class="footer-col">
-                <h4>Navigation</h4>
+                <h4>Pages</h4>
                 <ul class="footer-links">
-                    <li><a href="/features">Features</a></li>
+                    <li><a href="/">Home</a></li>
                     <li><a href="/commands">Commands</a></li>
-                    <li><a href="/team">Team</a></li>
-                    <li><a href="/docs">Docs</a></li>
-                    <li><a href="/status">Status</a></li>
+                    <li><a href="/features">Features</a></li>
+                    <li><a href="/dashboard">Dashboard</a></li>
                 </ul>
             </div>
             <div class="footer-col">
-                <h4>Community</h4>
+                <h4>Support</h4>
                 <ul class="footer-links">
-                    <li><a href="https://discord.gg/HmF4ysfae4" target="_blank" rel="noopener noreferrer">Support Server</a></li>
-                    <li><a href="/invite" target="_blank" rel="noopener noreferrer">Add Swarika</a></li>
-                    <li><a href="/premium">Premium Info</a></li>
+                    <li><a href="https://discord.gg/HmF4ysfae4" target="_blank" rel="noopener noreferrer">Discord Server</a></li>
+                    <li><a href="/status">Status</a></li>
+                    <li><a href="/docs">Docs</a></li>
+                    <li><a href="/team">Team</a></li>
                 </ul>
             </div>
             <div class="footer-col">
                 <h4>Legal</h4>
                 <ul class="footer-links">
-                    <li><a href="/privacy">Privacy Policy</a></li>
                     <li><a href="/terms">Terms of Service</a></li>
+                    <li><a href="/privacy">Privacy Policy</a></li>
+                    <li><a href="mailto:bipin29072008@gmail.com">Contact Us</a></li>
                 </ul>
             </div>
         </div>
         <div class="footer-bottom">
             <span>© 2026 Swarika. All rights reserved.</span>
-            <span>Crafted for Discord communities with ❤️</span>
+            <span>Crafted by 29.xo for Discord communities ❤️</span>
         </div>
     </footer>
 

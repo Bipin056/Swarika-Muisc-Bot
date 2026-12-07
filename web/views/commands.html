@@ -1,155 +1,109 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Swarika — Command Documentation & Browser</title>
-    <meta name="description" content="Browse, search, and discover all music, queue, playlist, and premium commands for Swarika.">
-    <link rel="canonical" href="https://swarika.app/commands">
+    <title>Commands — Swarika</title>
+    <meta name="description" content="Search and explore every slash and prefix command in Swarika Music Bot.">
     <link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
 
-    <!-- Navigation Bar -->
     <nav class="navbar">
         <div class="nav-container">
             <a href="/" class="nav-logo">
-                <div class="logo-badge">🎵</div>
+                <img src="/img/swarika-avatar.jpg" alt="Swarika" style="width:32px; height:32px; border-radius:50%; object-fit:cover; border:2px solid rgba(236,72,153,0.7);" onerror="this.style.display='none'" />
                 <span>Swarika<span style="color:var(--accent-pink);">.</span></span>
             </a>
             <ul class="nav-links">
-                <li><a href="/">Home</a></li>
-                <li><a href="/features">Features</a></li>
                 <li><a href="/commands" class="active">Commands</a></li>
+                <li><a href="/status">Status</a></li>
+                <li><a href="/features">Features</a></li>
                 <li><a href="/team">Team</a></li>
                 <li><a href="/docs">Docs</a></li>
-                <li><a href="/status">Status</a></li>
             </ul>
             <div class="nav-actions">
-                <a href="https://discord.gg/HmF4ysfae4" target="_blank" rel="noopener noreferrer" class="btn btn-secondary" style="padding: 8px 16px; font-size: 0.9rem;">
-                    Support Server ↗
-                </a>
-                <div id="userNav">
-                    <a href="/auth/discord" class="btn btn-primary" style="padding: 8px 18px; font-size: 0.9rem;">
-                        Login with Discord
-                    </a>
-                </div>
+                <a href="/invite" target="_blank" rel="noopener noreferrer" class="btn-pink-glass" style="padding: 8px 16px; font-size: 0.85rem;">Add to Discord</a>
+                <div id="userNav"><a href="/auth/discord" class="btn-dark-glass" style="padding: 8px 16px; font-size: 0.85rem;">Login</a></div>
                 <button class="nav-hamburger" id="navHamburger" aria-label="Toggle Navigation">☰</button>
             </div>
         </div>
     </nav>
 
-    <!-- Mobile Drawer -->
     <div class="mobile-drawer" id="mobileDrawer">
         <ul class="mobile-nav-links">
             <li><a href="/">Home</a></li>
+            <li><a href="/commands">Commands</a></li>
+            <li><a href="/status">Status</a></li>
             <li><a href="/features">Features</a></li>
-            <li><a href="/commands" class="active">Commands</a></li>
             <li><a href="/team">Team</a></li>
-            <li><a href="/docs">Documentation</a></li>
-            <li><a href="/status">System Status</a></li>
-            <li><a href="/premium">Premium Information</a></li>
+            <li><a href="/docs">Docs</a></li>
         </ul>
-        <div style="height: 1px; background: var(--border-subtle); margin: 8px 0;"></div>
-        <div id="mobileUserNav">
-            <a href="/auth/discord" class="btn btn-primary" style="width:100%;">Login with Discord</a>
-        </div>
-        <a href="/invite" target="_blank" class="btn btn-secondary" style="width:100%;">➕ Add to Discord</a>
+        <div style="height:1px; background:var(--border-subtle); margin:8px 0;"></div>
+        <div id="mobileUserNav"><a href="/auth/discord" class="btn btn-primary" style="width:100%;">Login with Discord</a></div>
+        <a href="/invite" target="_blank" class="btn-pink-glass" style="width:100%;">➕ Add to Discord</a>
     </div>
 
-    <!-- Commands Header -->
-    <header class="hero" style="padding-bottom: 30px;">
-        <span class="badge badge-brand">Interactive Catalog</span>
-        <h1>Explore <span class="gradient-text">Commands</span></h1>
-        <p>Search, filter, and discover all music playback, queue management, playlist, and premium commands available in Swarika.</p>
-    </header>
+    <section class="hero" style="padding-top: 64px; padding-bottom: 24px;">
+        <span class="badge badge-brand" style="margin-bottom: 14px;">📖 Interactive Command Directory</span>
+        <h1 style="font-size: clamp(2.2rem, 4.5vw, 3.5rem);">Swarika <span style="color:#ec4899;">Commands</span></h1>
+        <p style="color:var(--text-muted); max-width:620px; margin:12px auto 0;">
+            Filter by module or search by name, alias, or description. Supports both <code>/slash</code> and custom prefix commands.
+        </p>
+    </section>
 
-    <!-- Command Browser Container -->
-    <div class="container" style="max-width: 1200px;">
-        <!-- Search Bar -->
-        <div class="cmd-search-wrapper">
-            <span class="cmd-search-icon">🔍</span>
-            <input type="text" id="cmdSearchInput" class="cmd-search-input" placeholder="Search commands by name, alias, category, or description (e.g. play, loop, 247)..." />
+    <div class="container" style="max-width: 1180px; padding-top: 12px;">
+        <div class="card" style="margin-bottom: 24px; padding: 20px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px; margin-bottom:16px;">
+                <input type="text" id="cmdSearchInput" class="form-input" placeholder="Search commands (e.g. play, bassboost, queue, 247)..." style="flex:1; min-width:240px;" />
+                <span id="cmdCountIndicator" class="badge badge-brand">Loading commands...</span>
+            </div>
+            <div id="cmdFilterBar" class="cmd-filter-bar" style="display:flex; flex-wrap:wrap; gap:8px;"></div>
         </div>
 
-        <!-- Category Filters & Count -->
-        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; margin-bottom: 24px;">
-            <div class="cmd-filter-bar" id="cmdFilterBar" style="margin-bottom: 0;">
-                <button type="button" class="cmd-filter-pill active" data-cat="All">All</button>
-                <button type="button" class="cmd-filter-pill" data-cat="Music">Music</button>
-                <button type="button" class="cmd-filter-pill" data-cat="Queue">Queue</button>
-                <button type="button" class="cmd-filter-pill" data-cat="Playlist">Playlist</button>
-                <button type="button" class="cmd-filter-pill" data-cat="Premium">Premium</button>
-                <button type="button" class="cmd-filter-pill" data-cat="No-Prefix">No-Prefix</button>
-                <button type="button" class="cmd-filter-pill" data-cat="Support">Support</button>
-                <button type="button" class="cmd-filter-pill" data-cat="Utility">Utility</button>
+        <div id="cmdGrid" class="grid-3">
+            <div class="card" style="grid-column:1/-1; text-align:center; padding:48px;">
+                <p style="color:var(--text-muted);">Loading command catalog...</p>
             </div>
-            <span id="cmdCountIndicator" style="color: var(--text-dim); font-size: 0.9rem;">Loading catalog...</span>
-        </div>
-
-        <!-- Command Cards Grid -->
-        <div class="cmd-grid" id="cmdGrid">
-            <!-- Dynamically populated by app.js from /api/commands -->
-            <div class="card" style="grid-column: 1 / -1; text-align: center; padding: 48px;">
-                <p style="color: var(--text-muted);">Loading command catalog...</p>
-            </div>
-        </div>
-
-        <!-- Need Help Banner -->
-        <div class="team-support-card" style="margin-top: 60px;">
-            <div>
-                <h3 style="font-size: 1.35rem; color: #fff; margin-bottom: 6px;">Need Help with a Command?</h3>
-                <p style="color: var(--text-muted); font-size: 0.95rem;">
-                    Can't find what you're looking for or need support? Join our Official Support Server and our team will guide you.
-                </p>
-            </div>
-            <a href="https://discord.gg/HmF4ysfae4" target="_blank" rel="noopener noreferrer" class="btn btn-primary" style="padding: 12px 28px; white-space: nowrap;">
-                Join Support Server ↗
-            </a>
         </div>
     </div>
 
-    <!-- Footer -->
     <footer class="footer">
         <div class="footer-container">
             <div class="footer-col">
-                <div class="nav-logo" style="margin-bottom:14px;">
-                    <div class="logo-badge">🎵</div>
-                    <span>Swarika<span style="color:var(--accent-pink);">.</span></span>
-                </div>
-                <p style="color:var(--text-muted); font-size:0.9rem;">
-                    Powerful music for your Discord community. High-fidelity audio, instant search, and premium customization.
-                </p>
+                <div class="nav-logo" style="margin-bottom:14px;"><span>Swarika<span style="color:var(--accent-pink);">.</span></span></div>
+                <p style="color:var(--text-muted); font-size:0.9rem;">High-quality Discord music bot with Lavalink v4, Autoplay 3.0, audio filters, and live web controls.</p>
             </div>
             <div class="footer-col">
-                <h4>Navigation</h4>
+                <h4>Pages</h4>
                 <ul class="footer-links">
-                    <li><a href="/features">Features</a></li>
+                    <li><a href="/">Home</a></li>
                     <li><a href="/commands">Commands</a></li>
-                    <li><a href="/team">Team</a></li>
-                    <li><a href="/docs">Docs</a></li>
-                    <li><a href="/status">Status</a></li>
+                    <li><a href="/features">Features</a></li>
+                    <li><a href="/dashboard">Dashboard</a></li>
                 </ul>
             </div>
             <div class="footer-col">
-                <h4>Community</h4>
+                <h4>Support</h4>
                 <ul class="footer-links">
-                    <li><a href="https://discord.gg/HmF4ysfae4" target="_blank" rel="noopener noreferrer">Support Server</a></li>
-                    <li><a href="/invite" target="_blank" rel="noopener noreferrer">Add Swarika</a></li>
-                    <li><a href="/premium">Premium Info</a></li>
+                    <li><a href="https://discord.gg/HmF4ysfae4" target="_blank" rel="noopener noreferrer">Discord Server</a></li>
+                    <li><a href="/status">Status</a></li>
+                    <li><a href="/docs">Docs</a></li>
+                    <li><a href="/team">Team</a></li>
                 </ul>
             </div>
             <div class="footer-col">
                 <h4>Legal</h4>
                 <ul class="footer-links">
-                    <li><a href="/privacy">Privacy Policy</a></li>
                     <li><a href="/terms">Terms of Service</a></li>
+                    <li><a href="/privacy">Privacy Policy</a></li>
+                    <li><a href="mailto:bipin29072008@gmail.com">Contact Us</a></li>
                 </ul>
             </div>
         </div>
         <div class="footer-bottom">
             <span>© 2026 Swarika. All rights reserved.</span>
-            <span>Crafted for Discord communities with ❤️</span>
+            <span>Crafted by 29.xo for Discord communities ❤️</span>
         </div>
     </footer>
 
