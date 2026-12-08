@@ -81,29 +81,48 @@ class BotStateStore {
         }
     }
 
+    _buildPayload() {
+        return {
+            maintenance: this.maintenance,
+            activity: this.activity,
+            blacklist: {
+                users: Object.fromEntries(this.blacklistedUsers.entries()),
+                servers: Object.fromEntries(this.blacklistedServers.entries())
+            },
+            badges: Object.fromEntries(this.badges.entries()),
+            disabledCommands: Object.fromEntries(this.disabledCommands.entries()),
+            cooldowns: Object.fromEntries(this.cooldowns.entries()),
+            defaultPrefix: this.defaultPrefix,
+            lastBackupAt: this.lastBackupAt,
+            cmdLogs: this.cmdLogs.slice(-200),
+            errorLogs: this.errorLogs.slice(-100),
+            auditLogs: this.auditLogs.slice(-200)
+        };
+    }
+
     save() {
+        if (this._saveTimer) clearTimeout(this._saveTimer);
+        this._saveTimer = setTimeout(() => {
+            this._saveTimer = null;
+            const dir = path.dirname(DB_PATH);
+            fs.promises.mkdir(dir, { recursive: true })
+                .then(() => fs.promises.writeFile(DB_PATH, JSON.stringify(this._buildPayload(), null, 2), 'utf8'))
+                .catch(err => Logger.error('BotState', 'Failed to save botControl.json', err));
+        }, 250);
+        if (this._saveTimer.unref) this._saveTimer.unref();
+    }
+
+    saveSync() {
+        if (this._saveTimer) {
+            clearTimeout(this._saveTimer);
+            this._saveTimer = null;
+        }
         try {
             const dir = path.dirname(DB_PATH);
             if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-            const payload = {
-                maintenance: this.maintenance,
-                activity: this.activity,
-                blacklist: {
-                    users: Object.fromEntries(this.blacklistedUsers.entries()),
-                    servers: Object.fromEntries(this.blacklistedServers.entries())
-                },
-                badges: Object.fromEntries(this.badges.entries()),
-                disabledCommands: Object.fromEntries(this.disabledCommands.entries()),
-                cooldowns: Object.fromEntries(this.cooldowns.entries()),
-                defaultPrefix: this.defaultPrefix,
-                lastBackupAt: this.lastBackupAt,
-                cmdLogs: this.cmdLogs.slice(-200),
-                errorLogs: this.errorLogs.slice(-100),
-                auditLogs: this.auditLogs.slice(-200)
-            };
-            fs.writeFileSync(DB_PATH, JSON.stringify(payload, null, 2), 'utf8');
+            fs.writeFileSync(DB_PATH, JSON.stringify(this._buildPayload(), null, 2), 'utf8');
         } catch (err) {
-            Logger.error('BotState', 'Failed to save botControl.json', err);
+            Logger.error('BotState', 'Failed to save botControl.json synchronously', err);
         }
     }
 

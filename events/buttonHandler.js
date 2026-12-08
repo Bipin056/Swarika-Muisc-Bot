@@ -301,13 +301,7 @@ module.exports = {
         }
 
         if (result) {
-            const embed = player.paused
-                ? MusicEmbedManager.createPauseEmbed(player.currentTrack, interaction.member)
-                : MusicEmbedManager.createResumeEmbed(player.currentTrack, interaction.member);
-
-            await interaction.reply(ui.fromLegacyEmbed(embed, { ephemeral: true }));
-
-            // Ana embed'deki butonları güncelle (pause/resume değişimi)
+            await interaction.deferUpdate().catch(() => {});
             if (interaction.client.musicEmbedManager) {
                 await interaction.client.musicEmbedManager.updateNowPlayingEmbed(player);
             }
@@ -331,14 +325,11 @@ module.exports = {
             return await interaction.reply(ui.fromLegacyEmbed(MusicEmbedManager.createEmptyQueueEmbed(), { ephemeral: true }));
         }
 
-        const currentTrack = player.currentTrack;
+        await interaction.deferUpdate().catch(() => {});
         const skipped = player.skip(interaction.user?.id);
 
-        if (skipped) {
-            const embed = MusicEmbedManager.createSkipEmbed(currentTrack, interaction.member);
-            await interaction.reply(ui.fromLegacyEmbed(embed, { ephemeral: true }));
-        } else {
-            await interaction.reply(ui.fromLegacyEmbed(MusicEmbedManager.createGenericErrorEmbed('Skip Failed', 'Failed to skip the current track.'), { ephemeral: true }));
+        if (!skipped) {
+            await interaction.followUp(ui.fromLegacyEmbed(MusicEmbedManager.createGenericErrorEmbed('Skip Failed', 'Failed to skip the current track.'), { ephemeral: true })).catch(() => {});
         }
     },
 
@@ -364,16 +355,12 @@ module.exports = {
             return await interaction.reply(ui.fromLegacyEmbed(MusicEmbedManager.createDJRequiredEmbed(), { ephemeral: true }));
         }
 
-        const queueLength = player.queue.length;
+        await interaction.deferUpdate().catch(() => {});
         player.stop();
         if (!DJManager.is247Enabled(interaction.guild.id)) {
             client.players.delete(interaction.guild.id);
         }
 
-        const embed = MusicEmbedManager.createStopEmbed(queueLength, interaction.member);
-        await interaction.reply(ui.fromLegacyEmbed(embed, { ephemeral: true }));
-
-        // Ana embed'deki butonları disable yap
         if (client.musicEmbedManager) {
             await client.musicEmbedManager.handlePlaybackEnd(player);
         }
@@ -433,12 +420,9 @@ module.exports = {
             return await interaction.reply(ui.fromLegacyEmbed(MusicEmbedManager.createGenericErrorEmbed('Minimum Songs Required', 'You need at least 2 songs in the queue to shuffle.'), { ephemeral: true }));
         }
 
-        // Shuffle the queue
+        await interaction.deferUpdate().catch(() => {});
         player.shuffleQueue();
-        const embed = MusicEmbedManager.createShuffleEmbed(player.queue.length, interaction.member);
-        await interaction.reply(ui.fromLegacyEmbed(embed, { ephemeral: true }));
 
-        // Update the main embed
         if (interaction.client.musicEmbedManager) {
             await interaction.client.musicEmbedManager.updateNowPlayingEmbed(player);
         }
@@ -492,12 +476,9 @@ module.exports = {
             newLoopMode = false;
         }
 
-        // Update player loop mode
+        await interaction.deferUpdate().catch(() => {});
         player.loop = newLoopMode;
-        const embed = MusicEmbedManager.createLoopEmbed(newLoopMode, interaction.member);
-        await interaction.reply(ui.fromLegacyEmbed(embed, { ephemeral: true }));
 
-        // Update the main embed to reflect the new loop mode
         if (interaction.client.musicEmbedManager) {
             await interaction.client.musicEmbedManager.updateNowPlayingEmbed(player);
         }
@@ -509,9 +490,8 @@ module.exports = {
             return await interaction.reply(ui.fromLegacyEmbed(MusicEmbedManager.createDJRequiredEmbed(), { ephemeral: true }));
         }
 
+        await interaction.deferUpdate().catch(() => {});
         player.autoplay = !player.autoplay;
-        const embed = MusicEmbedManager.createAutoplayEmbed(player.autoplay, interaction.member);
-        await interaction.reply(ui.fromLegacyEmbed(embed, { ephemeral: true }));
 
         if (interaction.client.musicEmbedManager) {
             await interaction.client.musicEmbedManager.updateNowPlayingEmbed(player);

@@ -132,7 +132,8 @@ class MusicPlayer {
         // Session management - unique ID to prevent old button interactions
         this.sessionId = Date.now().toString(36) + Math.random().toString(36).substr(2);
 
-        this.preloadDepth = Math.min(5, Math.max(0, Number.parseInt(process.env.PRELOAD_DEPTH ?? '1', 10) || 0));
+        this.preloadDepth = Math.min(5, Math.max(1, Number.parseInt(process.env.PRELOAD_DEPTH ?? '2', 10) || 2));
+        this.queueGeneration = 0;
         this.nodePreparations = new WeakMap();
         this.preloadedStreams = new Map(); // trackUrl -> streamInfo
         this.preloadingQueue = []; // URLs being preloaded
@@ -976,8 +977,8 @@ class MusicPlayer {
                     this.currentTrack = addedTracks[0];
                     await this.play(null, 0);
                 }
-            } else if (this.audioPlayer.state && this.audioPlayer.state.status === AudioPlayerStatus.Idle) {
-                // Player exists but is idle (finished playing) - start next from queue
+            } else if (!this.lavalinkPlayer && this.backend !== 'lavalink' && !this.isTransitioning && this.audioPlayer.state && this.audioPlayer.state.status === AudioPlayerStatus.Idle) {
+                // Legacy player exists and is idle - start next from queue
                 await this.play(null, 0);
             }
 
@@ -1670,9 +1671,8 @@ class MusicPlayer {
                 }
             }
 
-            // Reset lifecycle flags for new playback
+            // Reset lifecycle flags for new playback (keep skipRequested until handleTrackEnd finishes)
             this.pendingEndReason = null;
-            this.skipRequested = false;
             this.stopRequested = false;
             const resumeFromMs = Math.max(0, Math.floor(Number(seekMs) || 0));
             const resumeFromSeconds = resumeFromMs / 1000;
@@ -1751,7 +1751,21 @@ class MusicPlayer {
                     // Get stream normally for non-Spotify platforms
                     switch (this.currentTrack.platform) {
                         case 'youtube':
-                            streamInfo = await playbackMetrics.measure('streamResolution', this.engineTrace?.id, () => YouTube.getStream(streamUrl, this.guild.id, resumeFromSeconds));
+                            try {
+                                streamInfo = await playbackMetrics.measure('streamResolution', this.engineTrace?.id, () => YouTube.getStream(streamUrl, this.guild.id, resumeFromSeconds));
+                            } catch (ytErr) {
+                                if (this.currentTrack?.title) {
+                                    const fallbackQuery = `${this.currentTrack.title} ${this.currentTrack.primaryArtist || this.currentTrack.artist || ''}`.trim();
+                                    const scTracks = await SoundCloud.search(fallbackQuery, 1, this.guild.id).catch(() => []);
+                                    if (Array.isArray(scTracks) && scTracks[0]?.url) {
+                                        streamInfo = await SoundCloud.getStream(scTracks[0].url, this.guild.id, resumeFromSeconds);
+                                    } else {
+                                        throw ytErr;
+                                    }
+                                } else {
+                                    throw ytErr;
+                                }
+                            }
                             break;
 
                         case 'soundcloud':
@@ -2153,11 +2167,13 @@ class MusicPlayer {
     }
 
     onPlayerIdle(trigger = 'idle') {
+        if (this.isTransitioning || this._skipInFlight || this.skipRequested) return;
         const reason = this.consumePendingEndReason(trigger);
         const track = this.currentTrack;
 
         // Slight delay to allow playback stats to finalize
         setTimeout(() => {
+            if (this.isTransitioning || this._skipInFlight || this.skipRequested) return;
             if (this.currentTrack !== track || this.state === PlayerState.DISCONNECTED) return;
             this.handleTrackEnd(reason).catch(console.error);
         }, 60);
@@ -2417,6 +2433,12 @@ class MusicPlayer {
 
     stop() {
         this.state = PlayerState.STOPPED_BY_USER;
+        this.queueGeneration = (this.queueGeneration || 0) + 1;
+        this._reprepareQueued = false;
+        this.preloadingQueue = [];
+        if (this.preloadedStreams?.clear) {
+            this.preloadedStreams.clear();
+        }
         if (this.emptyVcTimer) {
             clearTimeout(this.emptyVcTimer);
             this.emptyVcTimer = null;
@@ -2505,18 +2527,38 @@ class MusicPlayer {
                 this.trackTimer = null;
             }
 
+            if (this._skipInFlight) {
+                return true;
+            }
+
+            // Ensure a stuck transition flag never swallows a manual skip
+            if (this.isTransitioning) {
+                this.isTransitioning = false;
+            }
+
             this.pendingEndReason = 'skip';
             this.skipRequested = true;
+            this.stopRequested = false;
+            this.state = PlayerState.PLAYING;
+            this._skipInFlight = true;
 
-            if (this.lavalinkPlayer) {
-                try { this.lavalinkPlayer.stopTrack(); } catch (_) {}
+            // Only stop Lavalink track explicitly when nothing is queued next;
+            // otherwise playTrack() atomically replaces the active track without a PATCH race.
+            if (this.lavalinkPlayer && this.queue.length === 0 && !this.autoplay) {
+                try { Promise.resolve(this.lavalinkPlayer.stopTrack()).catch(() => {}); } catch (_) {}
             }
-            try { this.audioPlayer.stop(true); } catch (_) {}
+            if (this.backend !== 'lavalink') {
+                try { this.audioPlayer.stop(true); } catch (_) {}
+            }
 
             // Immediately transition to next track in queue
-            this.handleTrackEnd('skip').catch(err => {
-                console.error('[MusicPlayer] Error during skip transition:', err);
-            });
+            this.handleTrackEnd('skip')
+                .catch(err => {
+                    console.error('[MusicPlayer] Error during skip transition:', err);
+                })
+                .finally(() => {
+                    this._skipInFlight = false;
+                });
 
             this.scheduleStatePersist('skip', 0);
             return true;
@@ -2695,6 +2737,13 @@ class MusicPlayer {
     clearQueue() {
         const cleared = this.queue.length;
         this.queue = [];
+        this.queueGeneration = (this.queueGeneration || 0) + 1;
+        this._reprepareQueued = false;
+        this.preloadingQueue = [];
+        if (this.preloadedStreams?.clear) {
+            this.preloadedStreams.clear();
+        }
+        console.log(`[QueueEngine] Queue cleared (${cleared} tracks); cancelled background jobs (gen=${this.queueGeneration})`);
         this.scheduleStatePersist('clear-queue', 0);
         return cleared;
     }
@@ -2817,11 +2866,8 @@ class MusicPlayer {
                 this.previousTracks.shift();
             }
 
-            // Clean up downloaded file for finished track (unless looping track)
-            if (this.loop !== 'track' && this.currentDownloadedFile) {
-                await this.deleteDownloadedFile(this.currentDownloadedFile);
-                this.currentDownloadedFile = null;
-            }
+            // Clean up resources for the completed track without touching upcoming queue metadata
+            await this.cleanupCompletedTrackResources(finishedTrack);
 
             // Level 2 Listener Safety Check (Spec 6, 23, 41)
             const humanCount = this.getHumanListenerCount();
@@ -2833,7 +2879,7 @@ class MusicPlayer {
                 return;
             }
 
-            if (this.loop === 'track' && !['error', 'stuck', 'loadFailed'].includes(reason)) {
+            if (this.loop === 'track' && !['skip', 'error', 'stuck', 'loadFailed'].includes(reason)) {
                 // Loop track from beginning
                 await this.play(null, 0);
                 return;
@@ -3069,32 +3115,89 @@ class MusicPlayer {
         return 'youtube'; // Default to YouTube search
     }
 
+    async cleanupCompletedTrackResources(track) {
+        if (!track) return;
+        try {
+            if (this.resource?.playStream && typeof this.resource.playStream.destroy === 'function') {
+                this.resource.playStream.destroy();
+            }
+            if (this.resource && typeof this.resource === 'object') {
+                this.resource = null;
+            }
+            this.activeStreamInfo = null;
+            if (this.loop !== 'track') {
+                if (track.url) this.preloadedStreams.delete(track.url);
+                if (track.playbackUrl) this.preloadedStreams.delete(track.playbackUrl);
+                if (this.currentDownloadedFile) {
+                    await this.deleteDownloadedFile(this.currentDownloadedFile);
+                    this.currentDownloadedFile = null;
+                }
+            }
+            console.log(`[QueueEngine] Cleaned up resources for completed track: ${track.title || 'Unknown'}`);
+        } catch (err) {
+            console.warn('[QueueEngine] Resource cleanup warning:', err?.message || err);
+        }
+    }
+
     async prepareUpcoming() {
-        if (this._cleanedUp || this.preparingUpcoming) return;
-        const depth = this.preloadDepth;
+        if (this._cleanedUp) return;
+        if (this.preparingUpcoming) {
+            this._reprepareQueued = true;
+            return;
+        }
+        const gen = this.queueGeneration || 0;
+        const depth = Math.max(1, Number(this.preloadDepth) || 2);
         const upcoming = this.queue.slice(0, depth);
         const urls = new Set(upcoming.map(track => track.url));
-        for (const url of this.preloadedStreams.keys()) {
-            if (!urls.has(url) && url !== this.currentTrack?.url) this.preloadedStreams.delete(url);
+        const now = Date.now();
+        for (const [url, entry] of this.preloadedStreams.entries()) {
+            if ((!urls.has(url) && url !== this.currentTrack?.url) || (entry?.expiresAt && entry.expiresAt <= now)) {
+                this.preloadedStreams.delete(url);
+            }
         }
+        while (this.preloadedStreams.size > 5) {
+            const oldestKey = this.preloadedStreams.keys().next().value;
+            this.preloadedStreams.delete(oldestKey);
+        }
+        if (upcoming.length === 0) return;
+
+        // Pause background preparation if the buffer is already full
+        const alreadyReady = upcoming.filter(t => this.shouldUseLavalink()
+            ? (t.encoded && t.preparedUntil && t.preparedUntil > now)
+            : (this.preloadedStreams.get(t.url)?.expiresAt > now)).length;
+        if (alreadyReady >= upcoming.length) {
+            console.log(`[QueueEngine] Buffer full (${alreadyReady}/${depth}); pausing background preparation`);
+            return;
+        }
+
         this.preparingUpcoming = true;
+        this._reprepareQueued = false;
         try {
             for (const track of upcoming) {
-                if (this._cleanedUp || !this.queue.slice(0, depth).includes(track)) continue;
+                if (this._cleanedUp || (this.queueGeneration || 0) !== gen) {
+                    console.log(`[QueueEngine] Cancelled background preparation (gen=${gen} -> ${this.queueGeneration})`);
+                    break;
+                }
+                if (!this.queue.slice(0, depth).includes(track)) continue;
                 if (this.shouldUseLavalink()) {
-                    if (track.encoded) continue;
+                    if (track.encoded && track.preparedUntil && track.preparedUntil > Date.now()) continue;
                     const preparation = this.prepareNodeTrack(track);
                     this.nodePreparations.set(track, preparation);
                     try { await preparation; }
                     finally { this.nodePreparations.delete(track); }
                 } else {
-                    await this.preloadTrack(track);
+                    if (this.preloadedStreams.get(track.url)?.expiresAt > Date.now()) continue;
+                    await this.preloadTrack(track, gen);
                 }
             }
-        } catch {
-            console.warn('[Playback] Lookahead failed. Playback will resolve on demand.');
+        } catch (err) {
+            console.warn('[Playback] Lookahead failed. Playback will resolve on demand:', err?.message || err);
         } finally {
             this.preparingUpcoming = false;
+            if (this._reprepareQueued && !this._cleanedUp && (this.queueGeneration || 0) === gen) {
+                this._reprepareQueued = false;
+                this.prepareUpcoming();
+            }
         }
     }
 
@@ -3102,37 +3205,39 @@ class MusicPlayer {
         if (track.platform === 'spotify' && !track.youtubeUrl) {
             await require('./services/MirrorResolver').resolveMirror(track, this.guild.id);
         }
-        const url = track.youtubeUrl || track.playbackUrl || track.url;
-        if (!url || !/^https?:/.test(url) || /spotify\.com/i.test(url)) return;
-        const result = await require('./LavalinkManager').resolve(url);
-        if (result?.loadType === 'track' && !this._cleanedUp &&
-            (this.currentTrack === track || this.queue.slice(0, this.preloadDepth).includes(track))) {
-            track.encoded = result.data.encoded;
-            track.preparedUntil = Date.now() + 60000;
+        let target = track.youtubeUrl || track.playbackUrl || track.url;
+        if (!target || /spotify\.com/i.test(target)) {
+            if (!track.title) return;
+            target = `ytmsearch:${track.title} ${track.primaryArtist || track.artist || ''}`.trim();
+        }
+        const result = await require('./LavalinkManager').resolve(target);
+        const encoded = result?.data?.encoded
+            || (Array.isArray(result?.data) ? result.data[0]?.encoded : null)
+            || result?.data?.tracks?.[0]?.encoded
+            || result?.tracks?.[0]?.encoded;
+        if (encoded && !this._cleanedUp &&
+            (this.currentTrack === track || this.queue.slice(0, Math.max(2, Number(this.preloadDepth) || 2)).includes(track))) {
+            track.encoded = encoded;
+            track.preparedUntil = Date.now() + 10 * 60 * 1000;
         }
     }
 
-    // Preloading System
-    async preloadTrack(track) {
+    // Stream-first preloading system (no full-playlist disk downloads)
+    async preloadTrack(track, expectedGeneration = null) {
         if (!track || !track.url) return;
+        const gen = expectedGeneration !== null ? expectedGeneration : (this.queueGeneration || 0);
+        if (this._cleanedUp || (this.queueGeneration || 0) !== gen) return;
 
-        // Check if already downloaded
-        const hash = crypto.createHash('md5').update(track.url).digest('hex');
-        const filepath = path.join(CACHE_DIR, `track_${hash}.opus`);
-
-        if (fsSync.existsSync(filepath)) {
-            const stats = fsSync.statSync(filepath);
-            if (stats.size > 0) {
-                return; // Already downloaded
-            }
-        }
-
-        // Check if already preloading/downloading (including downloadingFiles set)
-        if (this.preloadedStreams.has(track.url) ||
-            this.preloadingQueue.includes(track.url) ||
-            this.downloadingFiles.has(filepath)) {
+        // Lavalink path: only encode the track, never download audio to disk
+        if (this.shouldUseLavalink()) {
+            if (track.encoded && track.preparedUntil && track.preparedUntil > Date.now()) return;
+            await this.prepareNodeTrack(track);
             return;
         }
+
+        const existing = this.preloadedStreams.get(track.url);
+        if (existing && existing.expiresAt > Date.now()) return;
+        if (this.preloadingQueue.includes(track.url)) return;
 
         this.preloadingQueue.push(track.url);
 
@@ -3146,7 +3251,6 @@ class MusicPlayer {
                 (typeof track.url === 'string' && (track.url.includes('spotify.com') || track.url.startsWith('spotify:')))
             );
 
-            // Get stream URL first
             if (isSpotify) {
                 const SpotifyManager = require('./SpotifyManager');
                 streamUrl = track.playbackUrl || track.youtubeUrl;
@@ -3175,35 +3279,23 @@ class MusicPlayer {
                 }
             }
 
+            if (this._cleanedUp || (this.queueGeneration || 0) !== gen) return;
+            if (!this.queue.slice(0, Math.max(1, Number(this.preloadDepth) || 2)).includes(track)) return;
 
             if (streamInfo) {
-                // Download track in background
-                let streamUrl_final;
-                if (typeof streamInfo === 'string') {
-                    streamUrl_final = streamInfo;
-                } else if (streamInfo && typeof streamInfo === 'object') {
-                    streamUrl_final = streamInfo.stream || streamInfo.url;
-                } else {
-                    streamUrl_final = streamInfo;
-                }
-
-                await this.downloadTrack(track, streamUrl_final, streamInfo);
-
-                if (this._cleanedUp || !this.queue.slice(0, this.preloadDepth).includes(track)) return;
-                // Mark as preloaded
                 this.preloadedStreams.set(track.url, {
-                    expiresAt: Date.now() + 60000,
+                    expiresAt: Date.now() + 240000, // 4 min stream URL TTL
                     info: streamInfo,
                     track: track,
-                    downloaded: true
+                    downloaded: false
                 });
+                console.log(`[QueueEngine] Background prepared stream for: ${track.title}`);
             }
         } catch (error) {
             if (error && error.message) {
-                console.error(`❌ Pre-download failed for ${track.title}:`, error.message);
+                console.warn(`[QueueEngine] Stream preparation failed for ${track.title}:`, error.message);
             }
         } finally {
-            // Remove from preloading queue
             const index = this.preloadingQueue.indexOf(track.url);
             if (index > -1) this.preloadingQueue.splice(index, 1);
         }

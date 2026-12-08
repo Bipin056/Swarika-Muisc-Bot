@@ -165,12 +165,13 @@ class YouTube {
             throw err;
         }
 
-        const clients = [null, 'web', 'android'];
+        const clients = [null, 'tv', 'web', 'android'];
         let lastErr = null;
 
         for (let attempt = 0; attempt < clients.length; attempt++) {
             const clientName = clients[attempt];
             const opts = this.getYtDlpOptions({
+                noPlaylist: true,
                 ...extraOptions,
                 format: 'bestaudio/best'
             });
@@ -511,13 +512,46 @@ class YouTube {
                 return track;
             }
 
-            const info = await this.executeYtDlp(url, this.getYtDlpOptions({
-                dumpSingleJson: true,
-                preferFreeFormats: true,
-            }));
-
+            let info = null;
+            try {
+                info = await this.executeWithClientFallback(url, {
+                    dumpSingleJson: true,
+                    skipDownload: true,
+                    noPlaylist: true,
+                    preferFreeFormats: true,
+                });
+            } catch (_) {
+                info = null;
+            }
 
             if (!info) {
+                // Fast oEmbed fallback when yt-dlp cannot extract metadata directly
+                const videoId = this.extractVideoId(url);
+                if (videoId) {
+                    try {
+                        const canonicalUrl = `https://www.youtube.com/watch?v=${videoId}`;
+                        const res = await fetch(
+                            `https://www.youtube.com/oembed?url=${encodeURIComponent(canonicalUrl)}&format=json`,
+                            { signal: AbortSignal.timeout(3000) }
+                        );
+                        if (res.ok) {
+                            const oembed = await res.json();
+                            if (oembed?.title) {
+                                return {
+                                    title: oembed.title,
+                                    artist: oembed.author_name || 'Unknown Artist',
+                                    url: canonicalUrl,
+                                    youtubeUrl: canonicalUrl,
+                                    duration: 0,
+                                    thumbnail: oembed.thumbnail_url || `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+                                    platform: 'youtube',
+                                    type: 'track',
+                                    id: videoId
+                                };
+                            }
+                        }
+                    } catch (_) {}
+                }
                 const errorMsg = guildId ? await LanguageManager.getTranslation(guildId, 'youtube.no_info_returned') : 'No info returned from youtube-dl';
                 throw new Error(errorMsg);
             }
@@ -642,6 +676,7 @@ class YouTube {
             const info = await this.executeYtDlp(url, this.getYtDlpOptions({
                 dumpSingleJson: true,
                 flatPlaylist: true,
+                skipDownload: true,
             }));
 
 
@@ -705,8 +740,9 @@ class YouTube {
     }
 
     static isYouTubeURL(url) {
+        if (!url || typeof url !== 'string') return false;
         const patterns = [
-            /^https?:\/\/(www\.)?(youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/playlist\?list=)/,
+            /^https?:\/\/(www\.|m\.|music\.)?(youtube\.com\/(watch\?.*v=|shorts\/|live\/|playlist\?list=)|youtu\.be\/)/,
             /^https?:\/\/(www\.)?youtube\.com\/embed\/[a-zA-Z0-9_-]+/,
             /^https?:\/\/(www\.)?youtube\.com\/v\/[a-zA-Z0-9_-]+/,
         ];
@@ -762,18 +798,9 @@ class YouTube {
     }
 
     static extractVideoId(url) {
-        const patterns = [
-            /(?:youtube\.com\/watch\?v=|youtu\.be\/)([a-zA-Z0-9_-]+)/,
-            /youtube\.com\/embed\/([a-zA-Z0-9_-]+)/,
-            /youtube\.com\/v\/([a-zA-Z0-9_-]+)/,
-        ];
-
-        for (const pattern of patterns) {
-            const match = url.match(pattern);
-            if (match) return match[1];
-        }
-
-        return null;
+        if (!url || typeof url !== 'string') return null;
+        const match = url.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|live\/|embed\/|v\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+        return match ? match[1] : null;
     }
 
     static extractPlaylistId(url) {

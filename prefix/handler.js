@@ -1090,14 +1090,7 @@ async function handleSkip(message, client, member) {
 
     const skippedTrack = player.currentTrack;
     player.skip();
-    const skipMsg = await message.reply(ui.fromLegacyEmbed(MusicEmbedManager.createSkipEmbed(skippedTrack, member))).catch(() => { });
-    if (skipMsg) {
-        skipMsg.isPermanent = true;
-        skipMsg.skipAction = true;
-        skipMsg.isSkipAction = true;
-        skipMsg.playbackHistory = true;
-        skipMsg.isPlaybackHistory = true;
-    }
+    await message.react('⏭️').catch(() => {});
 }
 
 /**
@@ -1122,11 +1115,10 @@ async function handlePause(message, client, member) {
     }
 
     player.pause();
+    await message.react('⏸️').catch(() => {});
     if (client.musicEmbedManager) {
         await client.musicEmbedManager.updateNowPlayingEmbed(player).catch(() => { });
     }
-    const pauseMsg = await message.reply(ui.fromLegacyEmbed(MusicEmbedManager.createPauseEmbed(player.currentTrack, member))).catch(() => { });
-    if (pauseMsg) MusicEmbedManager.scheduleMessageDeletion(pauseMsg, 4000);
 }
 
 /**
@@ -1151,11 +1143,10 @@ async function handleResume(message, client, member) {
     }
 
     player.resume();
+    await message.react('▶️').catch(() => {});
     if (client.musicEmbedManager) {
         await client.musicEmbedManager.updateNowPlayingEmbed(player).catch(() => { });
     }
-    const resumeMsg = await message.reply(ui.fromLegacyEmbed(MusicEmbedManager.createResumeEmbed(player.currentTrack, member))).catch(() => { });
-    if (resumeMsg) MusicEmbedManager.scheduleMessageDeletion(resumeMsg, 4000);
 }
 
 /**

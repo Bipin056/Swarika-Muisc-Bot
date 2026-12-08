@@ -41,6 +41,25 @@ class DJManager {
     }
 
     saveSettings() {
+        if (this._saveTimer) clearTimeout(this._saveTimer);
+        this._saveTimer = setTimeout(() => {
+            this._saveTimer = null;
+            const guilds = {};
+            for (const [guildId, settings] of this.cache.entries()) {
+                guilds[guildId] = settings;
+            }
+            fs.promises.writeFile(this.filePath, JSON.stringify({ guilds }, null, 4), 'utf8').catch(error => {
+                console.error('❌ Failed to save DJ settings:', error.message);
+            });
+        }, 200);
+        if (this._saveTimer.unref) this._saveTimer.unref();
+    }
+
+    saveSync() {
+        if (this._saveTimer) {
+            clearTimeout(this._saveTimer);
+            this._saveTimer = null;
+        }
         try {
             const guilds = {};
             for (const [guildId, settings] of this.cache.entries()) {

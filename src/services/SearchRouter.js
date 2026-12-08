@@ -168,81 +168,92 @@ class SearchRouter {
                 // 2. DIRECT YOUTUBE URL (Video or Playlist) - Spec 2 & 5
                 // =============================================================
                 case 'youtube': {
+                    const videoId = YouTube.extractVideoId ? YouTube.extractVideoId(trimmed) : null;
+                    const canonicalUrl = videoId ? `https://www.youtube.com/watch?v=${videoId}` : trimmed;
+                    const isAutoMix = /[?&]list=RD/i.test(trimmed);
+
                     // Direct YouTube URL fast path: send directly to Lavalink / loadtracks (no searching!)
                     if (LavalinkManager.isNodeReady()) {
-                        try {
-                            const res = await LavalinkManager.resolve(trimmed);
-                            if (res && res.data) {
-                                if (res.loadType === 'playlist' && Array.isArray(res.data.tracks)) {
-                                    const playlistName = res.data.info?.name || 'YouTube Playlist';
-                                    const tracks = res.data.tracks.map(t => {
-                                        const norm = SearchService.normalizeLavalinkTrack(t, 'ytsearch');
-                                        if (norm) {
-                                            norm.playlistName = playlistName;
-                                            norm.requestedSource = 'youtube';
-                                            norm.playbackSource = 'youtube';
+                        const candidates = canonicalUrl !== trimmed ? [trimmed, canonicalUrl] : [trimmed];
+                        for (const targetUrl of candidates) {
+                            try {
+                                const res = await LavalinkManager.resolve(targetUrl);
+                                if (res && res.data && res.loadType !== 'error' && res.loadType !== 'empty') {
+                                    if (res.loadType === 'playlist' && Array.isArray(res.data.tracks) && res.data.tracks.length > 0) {
+                                        const playlistName = res.data.info?.name || 'YouTube Playlist';
+                                        const tracks = res.data.tracks.map(t => {
+                                            const norm = SearchService.normalizeLavalinkTrack(t, 'ytsearch');
+                                            if (norm) {
+                                                norm.playlistName = playlistName;
+                                                norm.requestedSource = 'youtube';
+                                                norm.playbackSource = 'youtube';
+                                            }
+                                            return norm;
+                                        }).filter(Boolean);
+                                        if (tracks.length > 0) {
+                                            return {
+                                                success: true,
+                                                isPlaylist: true,
+                                                playlistName,
+                                                tracks,
+                                                total: tracks.length,
+                                                added: tracks.length,
+                                                failedCount: 0,
+                                                failedTracks: []
+                                            };
                                         }
-                                        return norm;
-                                    }).filter(Boolean);
-                                    return {
-                                        success: true,
-                                        isPlaylist: true,
-                                        playlistName,
-                                        tracks,
-                                        total: tracks.length,
-                                        added: tracks.length,
-                                        failedCount: 0,
-                                        failedTracks: []
-                                    };
-                                } else if (res.loadType === 'track' || res.data?.encoded) {
-                                    const item = res.data?.encoded ? res.data : (Array.isArray(res.data) ? res.data[0] : res.data);
-                                    if (item) {
-                                        const track = SearchService.normalizeLavalinkTrack(item, 'ytsearch');
-                                        if (track) {
-                                            return { success: true, isPlaylist: false, tracks: [track] };
+                                    } else if (res.loadType === 'track' || res.data?.encoded) {
+                                        const item = res.data?.encoded ? res.data : (Array.isArray(res.data) ? res.data[0] : res.data);
+                                        if (item) {
+                                            const track = SearchService.normalizeLavalinkTrack(item, 'ytsearch');
+                                            if (track) {
+                                                return { success: true, isPlaylist: false, tracks: [track] };
+                                            }
                                         }
                                     }
                                 }
+                            } catch (_) {}
+                        }
+                    }
+
+                    // Fallback for YouTube Playlist (skip for auto-generated Radio/Mix when a videoId is present)
+                    if (YouTube.isPlaylist && YouTube.isPlaylist(trimmed) && !(isAutoMix && videoId)) {
+                        try {
+                            const playlistData = await YouTube.getPlaylist(trimmed, guildId);
+                            if (playlistData && playlistData.tracks && playlistData.tracks.length > 0) {
+                                const playlistName = playlistData.title || 'YouTube Playlist';
+                                const tracks = playlistData.tracks.map(t => {
+                                    const norm = SearchService.normalizeLegacyTrack(t);
+                                    if (norm) {
+                                        norm.playlistName = playlistName;
+                                        norm.requestedSource = 'youtube';
+                                        norm.playbackSource = 'youtube';
+                                    }
+                                    return norm;
+                                }).filter(Boolean);
+                                return {
+                                    success: true,
+                                    isPlaylist: true,
+                                    playlistName,
+                                    tracks,
+                                    total: tracks.length,
+                                    added: tracks.length,
+                                    failedCount: 0,
+                                    failedTracks: []
+                                };
                             }
                         } catch (_) {}
                     }
 
-                    // Fallback for YouTube URL
-                    if (YouTube.isPlaylist && YouTube.isPlaylist(trimmed)) {
-                        const playlistData = await YouTube.getPlaylist(trimmed, guildId);
-                        if (playlistData && playlistData.tracks && playlistData.tracks.length > 0) {
-                            const playlistName = playlistData.title || 'YouTube Playlist';
-                            const tracks = playlistData.tracks.map(t => {
-                                const norm = SearchService.normalizeLegacyTrack(t);
-                                if (norm) {
-                                    norm.playlistName = playlistName;
-                                    norm.requestedSource = 'youtube';
-                                    norm.playbackSource = 'youtube';
-                                }
-                                return norm;
-                            }).filter(Boolean);
-                            return {
-                                success: true,
-                                isPlaylist: true,
-                                playlistName,
-                                tracks,
-                                total: tracks.length,
-                                added: tracks.length,
-                                failedCount: 0,
-                                failedTracks: []
-                            };
-                        }
-                    }
-
                     try {
-                        const ytInfo = await YouTube.getInfo(trimmed, guildId);
+                        const ytInfo = await YouTube.getInfo(canonicalUrl, guildId);
                         if (ytInfo) {
                             const track = SearchService.normalizeLegacyTrack(ytInfo);
                             return { success: true, isPlaylist: false, tracks: [track] };
                         }
                     } catch (_) {}
 
-                    const ytResults = await YouTube.searchYtDlp(trimmed, 1, guildId);
+                    const ytResults = await YouTube.searchYtDlp(videoId || trimmed, 1, guildId);
                     if (Array.isArray(ytResults) && ytResults.length > 0) {
                         const tracks = ytResults.map(t => SearchService.normalizeLegacyTrack(t));
                         return { success: true, isPlaylist: false, tracks };
@@ -464,8 +475,10 @@ class SearchRouter {
         // Playlist Fast Start (Spec 10): If fastStart is requested and there are multiple tracks,
         // resolve first playable track immediately and return queue-ready list without blocking.
         if (fastStart && rawTracks.length > 1) {
+            console.log(`[Playlist] Extracting metadata (${rawTracks.length} entries); resolving first track...`);
             const firstResult = await resolveItem(rawTracks[0]);
             if (firstResult.success && firstResult.track) {
+                console.log(`[Playlist] First-track resolution ready: ${firstResult.track.title}`);
                 playableTracks.push(firstResult.track);
 
                 for (let i = 1; i < rawTracks.length; i++) {

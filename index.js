@@ -290,8 +290,23 @@ const client = new Client({
         StageInstanceManager: 0,
         PresenceManager: 0,
         GuildStickerManager: 0,
-        ThreadManager: 0
-    })
+        ThreadManager: 0,
+        GuildBanManager: 0,
+        GuildInviteManager: 0,
+        GuildScheduledEventManager: 0,
+        AutoModerationRuleManager: 0
+    }),
+    sweepers: {
+        ...Options.DefaultSweeperSettings,
+        messages: {
+            interval: 300,
+            lifetime: 900
+        },
+        users: {
+            interval: 1800,
+            filter: () => (user) => user.id !== client.user?.id
+        }
+    }
     // ShardingManager automatically sets shard ID and count via environment variables
     // No need to specify shards/shardCount here - they are auto-injected
 });
@@ -650,8 +665,9 @@ if (!client.options.intents?.has?.(GatewayIntentBits.MessageContent)) {
                 require('./src/PlatformDatabase').saveSync();
             } catch (_) {}
             try {
-                require('./utils/botState').save();
+                require('./utils/botState').saveSync();
                 require('./utils/npGrants').save();
+                require('./src/DJManager').saveSync();
             } catch (_) {}
 
             client.destroy();

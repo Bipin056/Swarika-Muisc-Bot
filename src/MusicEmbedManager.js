@@ -14,8 +14,16 @@ class MusicEmbedManager {
      * Queue'daki track'leri sırayla preload eder (donmayı önler)
      */
     async sequentialPreload(player, tracks) {
-        for (const track of tracks) {
-            // Eğer bu track zaten preload edilmişse veya preload sırasındaysa atla
+        if (!player || player._cleanedUp) return;
+        const gen = player.queueGeneration || 0;
+        const limit = Math.max(1, Number(player.preloadDepth) || 2);
+        const targetTracks = Array.isArray(tracks) ? tracks.slice(0, limit) : [];
+
+        for (const track of targetTracks) {
+            if (player._cleanedUp || (player.queueGeneration || 0) !== gen) {
+                console.log(`[QueueEngine] Cancelled sequential preload (gen=${gen})`);
+                return;
+            }
             const isPreloaded = player.preloadedStreams.has(track.url) ||
                 (track.playbackUrl && player.preloadedStreams.has(track.playbackUrl)) ||
                 player.preloadingQueue.includes(track.url);
@@ -23,14 +31,11 @@ class MusicEmbedManager {
                 continue;
             }
 
-
             try {
-                await player.preloadTrack(track);
-                // Her preload arasında kısa bekleme (sistem yükünü azaltmak için)
+                await player.preloadTrack(track, gen);
                 await new Promise(resolve => setTimeout(resolve, 100));
             } catch (err) {
-                console.error(`❌ Preload error for ${track.title}:`, err.message);
-                // Hata olsa bile devam et
+                console.warn(`[QueueEngine] Preload warning for ${track.title}:`, err.message);
             }
         }
     }
@@ -112,12 +117,14 @@ class MusicEmbedManager {
 
             }
 
-            // Preload'ı tetikle - queue'daki track'leri sırayla preload et (donmayı önlemek için)
-            this.sequentialPreload(player, player.queue.slice()).catch(err =>
-                console.error('❌ Sequential preload error:', err.message)
-            );
+            // Prepare only the configured lookahead buffer (default: 2 upcoming tracks)
+            if (typeof player.prepareUpcoming === 'function') {
+                player.prepareUpcoming().catch(err =>
+                    console.warn('[QueueEngine] Lookahead preparation error:', err.message)
+                );
+            }
 
-            // Phase 4: Controlled background resolution for Spotify tracks in queue
+            // Controlled background resolution for upcoming Spotify tracks in buffer
             if (Array.isArray(tracks) && tracks.some(t => t.platform === 'spotify')) {
                 const SpotifyManager = require('./SpotifyManager');
                 SpotifyManager.resolveQueueInBackground(player).catch(() => {});
@@ -289,18 +296,22 @@ class MusicEmbedManager {
             durationText = track.durationFormatted;
         }
 
-        let desc = `${titleLink}`;
-        if (artist) desc += `\n${artist}`;
-        desc += `\n\nPosition: #${position}`;
-        if (durationText && durationText !== '0s') desc += ` (\`${durationText}\`)`;
-        desc += `\n\nRequested by: ${reqMention}`;
+        const appEmojis = require('../config/emojis');
+        const sourceEmoji = appEmojis.getSourceEmoji(track);
+        const linkEmoji = appEmojis.link || '';
+        const titleDisplay = track.url ? `**[${safeTitle}](${track.url})** ${linkEmoji}`.trim() : `**${safeTitle}**`;
+
+        let desc = `${sourceEmoji} ${titleDisplay}`;
+        if (artist) desc += ` — ${artist}`;
+        desc += `\nPosition: \`#${position}\``;
+        if (durationText && durationText !== '0s') desc += ` • Duration: \`${durationText}\``;
+        desc += `\n-# Requested by (${reqMention})`;
 
         const thumbnail = track.thumbnail || track.resolvedThumbnail || track.artwork || track.cover || null;
-        const musicEmoji = EmojiHelper.getMusicEmoji(req?.guild || track?.guild);
         return MusicEmbedManager.createStatusEmbed({
-            title: `${musicEmoji} Added to Queue`,
+            title: `Music Added`,
             description: desc,
-            color: '#FF69B4',
+            color: '#5865F2',
             thumbnail,
             member: req
         });
@@ -356,7 +367,7 @@ class MusicEmbedManager {
         return MusicEmbedManager.createStatusEmbed({
             title: `${musicEmoji} Playlist Added`,
             description: desc,
-            color: '#FF69B4',
+            color: '#5865F2',
             thumbnail: tracks[0]?.thumbnail || null,
             member: req
         });
@@ -1224,8 +1235,11 @@ class MusicEmbedManager {
             }
             if (player.paused) return;
             if (player._rateLimitUntil && Date.now() < player._rateLimitUntil) return;
+            const stateSig = `${player.currentTrack?.url || player.currentTrack?.title}|${Boolean(player.paused)}|${player.loop}|${Boolean(player.shuffle)}|${Boolean(player.autoplay)}|${player.queue?.length || 0}`;
+            if (player._lastUiSig === stateSig) return;
+            player._lastUiSig = stateSig;
             this.updateNowPlayingEmbed(player).catch(() => {});
-        }, 8000);
+        }, 30000);
         if (player._liveNowPlayingInterval.unref) {
             player._liveNowPlayingInterval.unref();
         }
@@ -1255,8 +1269,8 @@ class MusicEmbedManager {
         // Unique track identifier for deduplication
         const trackId = track.canonicalId || track.id || track.url || `${track.title}:${track.addedAt || ''}`;
 
-        // Prevent duplicate player embeds for the same track transition
-        if (!isReplay && player._lastNowPlayingTrackId === trackId && player.nowPlayingMessage) {
+        // Prevent duplicate player embeds for the exact same track instance
+        if (!isReplay && player._lastNowPlayingTrackObj === track && player.nowPlayingMessage) {
             return player.nowPlayingMessage;
         }
 
@@ -1294,6 +1308,7 @@ class MusicEmbedManager {
                 player.currentNowPlayingChannelId = newMessage.channelId;
                 player.currentTrackId = trackId;
                 player._lastNowPlayingTrackId = trackId;
+                player._lastNowPlayingTrackObj = track;
                 const reqId = track.requestedBy?.id || track.requestedBy?.user?.id || player.requesterId;
                 if (reqId) player.requesterId = reqId;
 

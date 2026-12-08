@@ -1207,19 +1207,35 @@ class SpotifyManager {
      * @param {import('./MusicPlayer')} player
      */
     async resolveQueueInBackground(player) {
-        if (!player || !Array.isArray(player.queue) || player.queue.length === 0) return;
+        if (!player || player._cleanedUp || !Array.isArray(player.queue) || player.queue.length === 0) return;
         if (player._isResolvingSpotifyQueue) return;
 
+        const gen = player.queueGeneration || 0;
+        const bufferLimit = Math.max(1, Number(player.preloadDepth) || 2);
         player._isResolvingSpotifyQueue = true;
 
         try {
+            let resolvedAhead = 0;
             for (let i = 0; i < player.queue.length; i++) {
+                if (player._cleanedUp || (player.queueGeneration || 0) !== gen) {
+                    console.log(`[Spotify] Cancelled background queue resolution (gen=${gen})`);
+                    break;
+                }
+                if (resolvedAhead >= bufferLimit) {
+                    console.log(`[Spotify] Background resolution paused (buffer=${resolvedAhead}/${bufferLimit})`);
+                    break;
+                }
                 const track = player.queue[i];
                 if (!track) continue;
 
-                if (track.platform === 'spotify' && !track.youtubeUrl) {
+                if (track.platform === 'spotify') {
+                    if (track.youtubeUrl && !track.youtubeUrl.includes('spotify.com')) {
+                        resolvedAhead++;
+                        continue;
+                    }
                     try {
                         await this.resolveYouTubeTrack(track, player.guild?.id);
+                        if (track.youtubeUrl) resolvedAhead++;
                         await new Promise(res => setTimeout(res, 150));
                     } catch (_) {}
                 }
