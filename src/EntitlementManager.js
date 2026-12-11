@@ -74,14 +74,23 @@ class EntitlementManager {
         if (!guildId) return false;
         const gId = String(guildId);
         const record = this.db.data.entitlements.guilds[gId];
-        if (!record || !record.active) return false;
-
-        if (record.expiresAt && Date.now() > record.expiresAt) {
-            this.handleGuildExpiry(gId, record);
-            return false;
+        if (record && record.active) {
+            if (record.expiresAt && Date.now() > record.expiresAt) {
+                this.handleGuildExpiry(gId, record);
+            } else {
+                return true;
+            }
         }
 
-        return true;
+        // Fall back to PremiumManager (database/premium.json)
+        try {
+            const PremiumManager = require('./PremiumManager');
+            if (PremiumManager.isPremiumGuild(gId)) {
+                return true;
+            }
+        } catch (_) {}
+
+        return false;
     }
 
     /**
@@ -93,14 +102,38 @@ class EntitlementManager {
         if (!guildId) return null;
         const gId = String(guildId);
         const record = this.db.data.entitlements.guilds[gId];
-        if (!record) return null;
-
-        if (record.active && record.expiresAt && Date.now() > record.expiresAt) {
-            this.handleGuildExpiry(gId, record);
-            return null;
+        if (record && record.active) {
+            if (record.expiresAt && Date.now() > record.expiresAt) {
+                this.handleGuildExpiry(gId, record);
+            } else {
+                return record;
+            }
         }
 
-        return record;
+        try {
+            const PremiumManager = require('./PremiumManager');
+            if (PremiumManager.isPremiumGuild(gId)) {
+                const pmRec = PremiumManager.getGuildRecord(gId);
+                if (pmRec && pmRec.premium) {
+                    return {
+                        guildId: gId,
+                        active: true,
+                        tier: pmRec.plan || 'server_premium',
+                        plan: pmRec.plan || 'server_premium',
+                        expiresAt: pmRec.expiresAt ?? null,
+                        grantedBy: pmRec.grantedBy || null,
+                        features: {
+                            twentyFourSeven: true,
+                            customBranding: true,
+                            advancedQueue: true,
+                            audioFilters: true
+                        }
+                    };
+                }
+            }
+        } catch (_) {}
+
+        return record || null;
     }
 
     /**
@@ -600,21 +633,22 @@ class EntitlementManager {
         if (!this.hasGuildPremium(guildId)) return false;
 
         const record = this.getGuildPremium(guildId);
-        if (!record || !record.features) return false;
+        if (!record) return false;
+        const features = record.features || {};
 
         switch (featureName) {
             case '247':
             case 'twentyFourSeven':
-                return Boolean(record.features.twentyFourSeven);
+                return features.twentyFourSeven !== undefined ? Boolean(features.twentyFourSeven) : true;
             case 'custom_branding':
             case 'customBranding':
-                return Boolean(record.features.customBranding);
+                return features.customBranding !== undefined ? Boolean(features.customBranding) : true;
             case 'advanced_queue':
             case 'advancedQueue':
-                return Boolean(record.features.advancedQueue);
+                return features.advancedQueue !== undefined ? Boolean(features.advancedQueue) : true;
             case 'audio_filters':
             case 'audioFilters':
-                return Boolean(record.features.audioFilters);
+                return features.audioFilters !== undefined ? Boolean(features.audioFilters) : true;
             default:
                 return false;
         }

@@ -2838,6 +2838,14 @@ async function handleCustom(message, rawArgs, client, member) {
     const isBotOwner = AuthorizationManager.isBotOwner(member.id, client);
     const isServerOwner = message.guild.ownerId === member.id;
     const hasPremium = EntitlementManager.hasGuildPremium(message.guild.id);
+    const premRec = EntitlementManager.getGuildPremium(message.guild.id);
+    console.log('[Custom] Premium verification:', {
+        guildId: message.guild.id,
+        premiumStatus: hasPremium,
+        subscriptionTier: premRec?.tier || premRec?.plan || 'none',
+        expiryDate: premRec?.expiresAt ? new Date(premRec.expiresAt).toISOString() : (hasPremium ? 'Lifetime' : 'none'),
+        verificationResult: hasPremium || isBotOwner
+    });
 
     if (!isServerOwner && !isBotOwner) {
         return await message.reply(ui.fromLegacyEmbed(MusicEmbedManager.createGenericErrorEmbed(
