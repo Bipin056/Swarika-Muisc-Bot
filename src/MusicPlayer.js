@@ -964,6 +964,7 @@ class MusicPlayer {
                 if (track && (track.requestedSource === 'spotify' || track.platform === 'spotify')) {
                     console.log('[Music] Spotify track queued');
                 }
+                require('./services/QueueService').ensureTrackUid(track);
                 addedTracks.push(track);
             }
 
@@ -2640,6 +2641,7 @@ class MusicPlayer {
                 [this.queue[i], this.queue[j]] = [this.queue[j], this.queue[i]];
             }
             this.scheduleStatePersist('shuffle-queue', 200);
+            try { require('./services/QueueService').notifyQueueChanged(this.guild?.id); } catch (_) {}
             return true;
         }
         return false;
@@ -2745,6 +2747,7 @@ class MusicPlayer {
         }
         console.log(`[QueueEngine] Queue cleared (${cleared} tracks); cancelled background jobs (gen=${this.queueGeneration})`);
         this.scheduleStatePersist('clear-queue', 0);
+        try { require('./services/QueueService').notifyQueueChanged(this.guild?.id); } catch (_) {}
         return cleared;
     }
 
@@ -2752,6 +2755,7 @@ class MusicPlayer {
         if (index >= 0 && index < this.queue.length) {
             const removed = this.queue.splice(index, 1)[0];
             this.scheduleStatePersist('queue-remove', 200);
+            try { require('./services/QueueService').notifyQueueChanged(this.guild?.id); } catch (_) {}
             return removed;
         }
         return null;
@@ -2762,6 +2766,7 @@ class MusicPlayer {
             const track = this.queue.splice(from, 1)[0];
             this.queue.splice(to, 0, track);
             this.scheduleStatePersist('queue-move', 200);
+            try { require('./services/QueueService').notifyQueueChanged(this.guild?.id); } catch (_) {}
             return true;
         }
         return false;
@@ -2868,6 +2873,7 @@ class MusicPlayer {
 
             // Clean up resources for the completed track without touching upcoming queue metadata
             await this.cleanupCompletedTrackResources(finishedTrack);
+            try { require('./services/QueueService').notifyQueueChanged(this.guild?.id); } catch (_) {}
 
             // Level 2 Listener Safety Check (Spec 6, 23, 41)
             const humanCount = this.getHumanListenerCount();

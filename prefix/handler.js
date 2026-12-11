@@ -573,7 +573,11 @@ async function dispatchCommand(message, command, rawArgs, client, isNoPrefix) {
             return await handleRemove(message, rawArgs, client, member);
 
         case 'clear':
+        case 'clearqueue':
             return await handleClear(message, client, member);
+
+        case 'previewui':
+            return await handlePreviewUI(message, client, member);
 
         case 'move':
             return await handleMove(message, rawArgs, client, member);
@@ -1253,22 +1257,39 @@ async function handleLoop(message, client, member) {
  * .sh / .shuffle
  */
 async function handleShuffle(message, client, member) {
+    const QueueService = require('../src/services/QueueService');
     const player = client.players?.get(message.guild.id);
     if (!player || player.queue.length < 2) {
-        return await message.reply(ui.fromLegacyEmbed(MusicEmbedManager.createGenericErrorEmbed('Queue Too Small', 'Need at least 2 songs in queue to shuffle.')));
+        return await message.reply(ui.createStatusContainerPayload({
+            state: 'warning',
+            title: 'Queue Too Small',
+            message: 'Need at least 2 songs in the queue to shuffle.'
+        }));
     }
 
     if (!member.voice?.channel || member.voice.channel.id !== player.voiceChannel?.id) {
-        return await message.reply(ui.fromLegacyEmbed(MusicEmbedManager.createSameVoiceRequiredEmbed()));
+        return await message.reply(ui.createStatusContainerPayload({
+            state: 'warning',
+            title: 'Same Voice Channel Required',
+            message: 'You must be in the same voice channel as the bot.'
+        }));
     }
 
     if (!DJManager.canControlMusic(member, player)) {
-        return await message.reply(ui.fromLegacyEmbed(MusicEmbedManager.createDJRequiredEmbed()));
+        return await message.reply(ui.createStatusContainerPayload({
+            state: 'error',
+            title: 'DJ Required',
+            message: 'DJ mode is active. Only DJs or staff can shuffle the queue.'
+        }));
     }
 
-    player.shuffleQueue();
-    const shuffMsg = await message.reply(ui.fromLegacyEmbed(MusicEmbedManager.createShuffleEmbed(player.queue.length, member))).catch(() => { });
-    if (shuffMsg) MusicEmbedManager.scheduleMessageDeletion(shuffMsg, 4000);
+    const res = QueueService.shuffleQueue(player);
+    return await message.reply(ui.createStatusContainerPayload({
+        state: 'success',
+        emoji: ui.uiConfig.emojis.shuffle,
+        title: 'Queue Shuffled',
+        message: `Shuffled **${res.count}** queued tracks.`
+    }));
 }
 
 /**
@@ -1329,97 +1350,162 @@ async function handleAutoplay(message, client, member) {
  * .remove <position> / .rm <position>
  */
 async function handleRemove(message, args, client, member) {
+    const QueueService = require('../src/services/QueueService');
     const player = client.players?.get(message.guild.id);
     if (!player || player.queue.length === 0) {
-        return await message.reply(ui.fromLegacyEmbed(MusicEmbedManager.createEmptyQueueEmbed()));
+        return await message.reply(ui.createStatusContainerPayload({
+            state: 'info',
+            emoji: ui.uiConfig.emojis.queue,
+            title: 'Queue Empty',
+            message: 'The queue is empty. Use `/play` to add tracks!'
+        }));
     }
 
     if (!DJManager.canControlMusic(member, player)) {
-        return await message.reply(ui.fromLegacyEmbed(MusicEmbedManager.createDJRequiredEmbed()));
+        return await message.reply(ui.createStatusContainerPayload({
+            state: 'error',
+            title: 'DJ Required',
+            message: 'DJ mode is active. Only DJs or staff can remove tracks.'
+        }));
     }
 
     const pos = parseInt(args, 10);
-    if (isNaN(pos) || pos < 1 || pos > player.queue.length) {
-        return await message.reply(ui.fromLegacyEmbed(MusicEmbedManager.createGenericErrorEmbed('Invalid Position', `Must be between 1 and ${player.queue.length}.`)));
+    const res = isNaN(pos) ? { ok: false, message: `Must be between 1 and ${player.queue.length}.` } : QueueService.removeByPosition(player, pos);
+    if (!res.ok) {
+        return await message.reply(ui.createStatusContainerPayload({
+            state: 'warning',
+            title: 'Invalid Position',
+            message: res.message
+        }));
     }
 
-    const removed = player.queue.splice(pos - 1, 1)[0];
-    await message.reply(ui.fromLegacyEmbed(MusicEmbedManager.createRemoveEmbed(removed, pos, member)));
+    return await message.reply(ui.createStatusContainerPayload({
+        state: 'success',
+        emoji: '🗑️',
+        title: 'Track Removed',
+        message: `Removed **${res.track?.title || 'Track'}** from position \`#${res.position}\`.`
+    }));
 }
 
 /**
- * .clear
+ * .clear / .clearqueue
  */
 async function handleClear(message, client, member) {
+    const QueueService = require('../src/services/QueueService');
     const player = client.players?.get(message.guild.id);
     if (!player || player.queue.length === 0) {
-        return await message.reply(ui.fromLegacyEmbed(MusicEmbedManager.createEmptyQueueEmbed()));
+        return await message.reply(ui.createStatusContainerPayload({
+            state: 'info',
+            emoji: ui.uiConfig.emojis.queue,
+            title: 'Queue Empty',
+            message: 'The queue is already empty.'
+        }));
     }
 
     if (!DJManager.canControlMusic(member, player)) {
-        return await message.reply(ui.fromLegacyEmbed(MusicEmbedManager.createDJRequiredEmbed()));
+        return await message.reply(ui.createStatusContainerPayload({
+            state: 'error',
+            title: 'DJ Required',
+            message: 'DJ mode is active. Only DJs or staff can clear the queue.'
+        }));
     }
 
-    const count = player.queue.length;
-    player.queue = [];
-    await message.reply(ui.fromLegacyEmbed(MusicEmbedManager.createClearEmbed(count, member)));
+    const res = QueueService.clearQueue(player);
+    return await message.reply(ui.createStatusContainerPayload({
+        state: 'success',
+        emoji: '🧹',
+        title: 'Queue Cleared',
+        message: `Cleared **${res.count}** upcoming track(s) from the queue.`
+    }));
 }
 
 /**
  * .move <from> <to>
  */
 async function handleMove(message, args, client, member) {
+    const QueueService = require('../src/services/QueueService');
     const player = client.players?.get(message.guild.id);
     if (!player || player.queue.length < 2) {
-        return await message.reply(ui.fromLegacyEmbed(MusicEmbedManager.createGenericErrorEmbed('Queue Too Small', 'Need at least 2 tracks in queue to move positions.')));
+        return await message.reply(ui.createStatusContainerPayload({
+            state: 'warning',
+            title: 'Queue Too Small',
+            message: 'Need at least 2 tracks in queue to move positions.'
+        }));
     }
 
     if (!DJManager.canControlMusic(member, player)) {
-        return await message.reply(ui.fromLegacyEmbed(MusicEmbedManager.createDJRequiredEmbed()));
+        return await message.reply(ui.createStatusContainerPayload({
+            state: 'error',
+            title: 'DJ Required',
+            message: 'DJ mode is active. Only DJs or staff can move tracks.'
+        }));
     }
 
     const parts = args.split(/\s+/).map(p => parseInt(p, 10));
     const from = parts[0];
     const to = parts[1];
+    const res = (isNaN(from) || isNaN(to))
+        ? { ok: false, message: `Example: \`.move 5 2\` (1 to ${player.queue.length})` }
+        : QueueService.moveByPositions(player, from, to);
 
-    if (isNaN(from) || isNaN(to) || from < 1 || from > player.queue.length || to < 1 || to > player.queue.length) {
-        return await message.reply(ui.fromLegacyEmbed(MusicEmbedManager.createGenericErrorEmbed('Invalid Positions', `Example: \`.move 5 2\` (1 to ${player.queue.length})`)));
+    if (!res.ok) {
+        return await message.reply(ui.createStatusContainerPayload({
+            state: 'warning',
+            title: 'Cannot Move Track',
+            message: res.message
+        }));
     }
 
-    if (from === to) {
-        return await message.reply(ui.fromLegacyEmbed(MusicEmbedManager.createGenericErrorEmbed('Invalid Move', 'Source and destination positions are the same.')));
-    }
-
-    const [moved] = player.queue.splice(from - 1, 1);
-    player.queue.splice(to - 1, 0, moved);
-
-    await message.reply(ui.fromLegacyEmbed(MusicEmbedManager.createMoveEmbed(moved, from, to, member)));
+    return await message.reply(ui.createStatusContainerPayload({
+        state: 'success',
+        emoji: ui.uiConfig.emojis.queue,
+        title: 'Track Moved',
+        message: `Moved **${res.track?.title || 'Track'}** from \`#${res.from}\` to \`#${res.to}\`.`
+    }));
 }
 
 /**
  * .jump <position>
  */
 async function handleJump(message, args, client, member) {
+    const QueueService = require('../src/services/QueueService');
     const player = client.players?.get(message.guild.id);
     if (!player || player.queue.length === 0) {
-        return await message.reply(ui.fromLegacyEmbed(MusicEmbedManager.createEmptyQueueEmbed()));
+        return await message.reply(ui.createStatusContainerPayload({
+            state: 'info',
+            emoji: ui.uiConfig.emojis.queue,
+            title: 'Queue Empty',
+            message: 'The queue is empty. Use `/play` to add tracks!'
+        }));
     }
 
     if (!DJManager.canControlMusic(member, player)) {
-        return await message.reply(ui.fromLegacyEmbed(MusicEmbedManager.createDJRequiredEmbed()));
+        return await message.reply(ui.createStatusContainerPayload({
+            state: 'error',
+            title: 'DJ Required',
+            message: 'DJ mode is active. Only DJs or staff can jump to tracks.'
+        }));
     }
 
     const pos = parseInt(args, 10);
-    if (isNaN(pos) || pos < 1 || pos > player.queue.length) {
-        return await message.reply(ui.fromLegacyEmbed(MusicEmbedManager.createGenericErrorEmbed('Invalid Position', `Must be between 1 and ${player.queue.length}.`)));
+    const res = isNaN(pos)
+        ? { ok: false, message: `Must be between 1 and ${player.queue.length}.` }
+        : await QueueService.jumpByPosition(player, pos);
+
+    if (!res.ok) {
+        return await message.reply(ui.createStatusContainerPayload({
+            state: 'warning',
+            title: 'Invalid Position',
+            message: res.message
+        }));
     }
 
-    // Remove preceding tracks and start jumping to pos
-    const targetTrack = player.queue[pos - 1];
-    player.queue.splice(0, pos - 1);
-    player.skip();
-
-    await message.reply(ui.fromLegacyEmbed(MusicEmbedManager.createJumpEmbed(targetTrack, pos, member)));
+    return await message.reply(ui.createStatusContainerPayload({
+        state: 'success',
+        emoji: ui.uiConfig.emojis.play,
+        title: 'Jumping to Track',
+        message: `Now playing **${res.track?.title || 'Track'}** (was \`#${pos}\`).`
+    }));
 }
 
 /**
@@ -1613,20 +1699,65 @@ async function handleHistory(message, args, client) {
  * .q / .queue [page]
  */
 async function handleQueue(message, args, client) {
-    const player = client.players?.get(message.guild.id);
-    if (!player || (!player.currentTrack && (!player.queue || player.queue.length === 0))) {
-        return await message.reply(ui.fromLegacyEmbed(MusicEmbedManager.createEmptyQueueEmbed()));
-    }
-
+    const screens = require('../ui/screens');
+    const QueueService = require('../src/services/QueueService');
+    const player = client.players?.get(message.guild.id) || { guild: message.guild, queue: [] };
     const page = parseInt(args, 10) || 1;
-    const allTracksCount = (player.currentTrack ? 1 : 0) + (player.queue?.length || 0);
-    const totalPages = Math.max(1, Math.ceil(allTracksCount / 10));
-    const safePage = Math.max(1, Math.min(totalPages, page));
+    const { payload, currentPage } = screens.createQueuePayload(player, page, { ownerId: message.author?.id });
+    const sent = await message.reply(payload);
+    if (sent?.id && client.players?.get(message.guild.id)) {
+        QueueService.registerOpenQueueMessage({
+            guildId: message.guild.id,
+            message: sent,
+            client,
+            ownerId: message.author?.id,
+            page: currentPage
+        });
+    }
+    return sent;
+}
 
-    const embed = MusicEmbedManager.createQueueEmbed(player, safePage);
-    const components = [MusicEmbedManager.createQueueButtons(safePage, totalPages)];
+/**
+ * .previewui — Renders sample Queue Screen and Track Controls Panel
+ */
+async function handlePreviewUI(message, client, member) {
+    const screens = require('../ui/screens');
+    const sampleRequester = { id: member?.id || message.author?.id || '123456789012345678', displayName: member?.displayName || message.author?.username || 'PreviewUser' };
+    const samplePlayer = {
+        guild: message.guild || { id: '888000000000000001', name: 'Swarika Community', client },
+        loop: 'off',
+        autoplay: false,
+        volume: 100,
+        currentTrack: {
+            uid: 'cur00001',
+            title: 'Blinding Lights',
+            artist: 'The Weeknd',
+            duration: 200,
+            url: 'https://www.youtube.com/watch?v=4NRXx6U8ABQ',
+            thumbnail: 'https://i.ytimg.com/vi/4NRXx6U8ABQ/hqdefault.jpg',
+            requestedBy: sampleRequester
+        },
+        queue: [
+            { uid: 'trk00001', title: 'Midnight City', artist: 'M83', duration: 243, url: 'https://www.youtube.com/watch?v=dX3k_QDnzHE', thumbnail: 'https://i.ytimg.com/vi/dX3k_QDnzHE/hqdefault.jpg', requestedBy: sampleRequester },
+            { uid: 'trk00002', title: 'Kesariya (From "Brahmastra")', artist: 'Arijit Singh', duration: 268, url: 'https://www.youtube.com/watch?v=BddP6PYo2gs', thumbnail: 'https://i.ytimg.com/vi/BddP6PYo2gs/hqdefault.jpg', requestedBy: sampleRequester },
+            { uid: 'trk00003', title: 'Starboy', artist: 'The Weeknd', duration: 230, url: 'https://www.youtube.com/watch?v=34Na4j8AVgA', thumbnail: 'https://i.ytimg.com/vi/34Na4j8AVgA/hqdefault.jpg', requestedBy: sampleRequester },
+            { uid: 'trk00004', title: 'Nightcall', artist: 'Kavinsky', duration: 258, url: 'https://www.youtube.com/watch?v=MV_3Dpw-BRY', thumbnail: 'https://i.ytimg.com/vi/MV_3Dpw-BRY/hqdefault.jpg', requestedBy: sampleRequester },
+            { uid: 'trk00005', title: 'Levitating', artist: 'Dua Lipa', duration: 203, url: 'https://www.youtube.com/watch?v=TUVcZfQe-Kw', thumbnail: 'https://i.ytimg.com/vi/TUVcZfQe-Kw/hqdefault.jpg', requestedBy: sampleRequester },
+            { uid: 'trk00006', title: 'Save Your Tears', artist: 'The Weeknd', duration: 215, url: 'https://www.youtube.com/watch?v=XXYlFuWEuKI', thumbnail: 'https://i.ytimg.com/vi/XXYlFuWEuKI/hqdefault.jpg', requestedBy: sampleRequester }
+        ]
+    };
 
-    await message.reply({ embeds: [embed], components });
+    const queuePreview = screens.createQueuePayload(samplePlayer, 1, { ownerId: sampleRequester.id });
+    const trackPreview = screens.createTrackControlsPayload({
+        player: samplePlayer,
+        track: samplePlayer.queue[1],
+        position: 2,
+        totalUpcoming: samplePlayer.queue.length,
+        guildId: samplePlayer.guild.id
+    });
+
+    await message.reply(queuePreview.payload);
+    return await message.channel.send(trackPreview);
 }
 
 /**
@@ -1791,33 +1922,7 @@ async function handleCheckQueue(message, client, member) {
  * .queueinfo / .qi
  */
 async function handleQueueInfo(message, client) {
-    const player = client.players?.get(message.guild.id);
-    if (!player) {
-        return await message.reply(ui.fromLegacyEmbed(MusicEmbedManager.createNoMusicEmbed()));
-    }
-
-    const is247 = PremiumManager.is247Enabled(message.guild.id);
-    const currentTitle = player.currentTrack ? `[${player.currentTrack.title}](${player.currentTrack.url})` : 'None';
-    const loopState = player.loop === 'track' ? 'Track' : player.loop === 'queue' ? 'Queue' : 'OFF';
-    const autoplayState = player.autoplay ? 'ON' : 'OFF';
-    const vcName = player.voiceChannel ? player.voiceChannel.name : 'Unknown';
-    const backend = LavalinkManager.isNodeReady() ? 'Lavalink' : 'Legacy (yt-dlp/ffmpeg)';
-
-    const embed = new EmbedBuilder()
-        .setTitle(`${EmojiHelper.getMusicEmoji(message.guild, client)} SWARIKA MUSIC INFO`)
-        .setColor('#FF69B4')
-        .addFields(
-            { name: 'Now Playing', value: currentTitle, inline: false },
-            { name: 'Queue Length', value: `${player.queue.length} tracks`, inline: true },
-            { name: 'Volume', value: `${player.volume}%`, inline: true },
-            { name: 'Loop', value: loopState, inline: true },
-            { name: 'Autoplay', value: autoplayState, inline: true },
-            { name: '24/7 Mode', value: is247 ? '✅ ON' : '❌ OFF', inline: true },
-            { name: 'Voice Channel', value: vcName, inline: true },
-            { name: 'Backend', value: backend, inline: true }
-        );
-
-    await message.reply(ui.fromLegacyEmbed(embed));
+    return await handleQueue(message, '', client);
 }
 
 /**
@@ -1836,16 +1941,16 @@ async function handle247(message, args, client, member) {
         const vcName = player?.voiceChannel?.name || guild.members.me?.voice?.channel?.name || 'Not Connected';
         const humanListeners = player ? (typeof player.getHumanListenerCount === 'function' ? player.getHumanListenerCount() : 0) : 0;
 
-        let playbackDisplay = '⏹️ Stopped';
+        let playbackDisplay = `${ui.uiConfig.emojis.stop} Stopped`;
         if (player?.currentTrack) {
             if (is247 && humanListeners === 0) {
-                playbackDisplay = '⏸️ Connected — Waiting for listeners';
+                playbackDisplay = `${ui.uiConfig.emojis.pause} Connected — Waiting for listeners`;
             } else if (player.state === 'EMPTY_VC_PAUSED' || player.pauseReasons?.has('empty_vc') || player.pauseReasons?.has('alone')) {
-                playbackDisplay = '⏸️ Waiting for listeners';
+                playbackDisplay = `${ui.uiConfig.emojis.pause} Waiting for listeners`;
             } else if (player.paused || player.state === 'USER_PAUSED') {
-                playbackDisplay = '⏸️ Paused';
+                playbackDisplay = `${ui.uiConfig.emojis.pause} Paused`;
             } else {
-                playbackDisplay = '▶️ Playing';
+                playbackDisplay = `${ui.uiConfig.emojis.play} Playing`;
             }
         }
 
@@ -2723,6 +2828,12 @@ async function handleCustom(message, rawArgs, client, member) {
     const tokens = rawArgs.split(/\s+/).filter(Boolean);
     const sub = tokens[0]?.toLowerCase();
 
+    if (!sub || sub === 'help') {
+        const screens = require('../ui/screens');
+        const prefix = GuildSettingsManager.getPrefix(message.guild?.id) || '.';
+        return await message.reply(screens.createOwnerHelpPayload({ prefix, guild: message.guild, client }));
+    }
+
     // Section 8: Strict Authorization Check (Server Owner with Server Premium OR Bot Owner debug bypass)
     const isBotOwner = AuthorizationManager.isBotOwner(member.id, client);
     const isServerOwner = message.guild.ownerId === member.id;
@@ -2941,25 +3052,46 @@ async function handleStaff(message, rawArgs, client, member) {
     const sub = (tokens[0] || 'list').toLowerCase();
 
     if (sub === 'add') {
-        const targetId = tokens[1];
+        const rawTarget = tokens[1];
+        const targetId = rawTarget?.replace(/[<@!>]/g, '').trim();
+        const presetName = tokens[2] || 'helper';
         if (!targetId) {
             return await message.reply(ui.createStatusContainerPayload({
                 state: 'warning',
                 title: 'Missing User',
-                message: 'Usage: `.staff add <@user | userId>`'
+                message: 'Usage: `.staff add <@user | userId> [helper|moderator|manager]`'
             }));
         }
-        const res = access.addStaff(targetId, member.id);
-        return await message.reply(ui.createStatusContainerPayload({
-            state: res.ok ? 'success' : 'warning',
-            emoji: '🛡️',
-            title: res.ok ? 'Staff Added' : 'Cannot Add Staff',
-            message: res.ok ? `Added <@${res.record.userId}> (\`${res.record.userId}\`) to bot Staff.` : res.message
+        const res = access.addStaff(targetId, member.id, presetName);
+        if (!res.ok) {
+            return await message.reply(ui.createStatusContainerPayload({
+                state: 'warning',
+                emoji: '🛡️',
+                title: 'Cannot Add Staff',
+                message: res.message
+            }));
+        }
+        const cleanTarget = res.record.userId;
+        if (!AuthorizationManager.isBotOwner(cleanTarget, client)) {
+            AuthorizationManager.addStaff(cleanTarget, null, member.id);
+        }
+        const targetUser = client.users.cache.get(cleanTarget) || await client.users.fetch(cleanTarget).catch(() => null);
+        const currentPerms = AuthorizationManager.getEffectivePermissions(cleanTarget);
+        return await message.reply(screens.createStaffPermissionsPayload({
+            targetId: cleanTarget,
+            targetTag: targetUser?.username || targetUser?.tag || null,
+            avatarUrl: targetUser?.displayAvatarURL?.({ size: 128 }) || null,
+            permissions: currentPerms,
+            allPermissions: AuthorizationManager.permissionsList || [],
+            preset: res.preset || presetName,
+            guild: message.guild,
+            client
         }));
     }
 
     if (sub === 'remove' || sub === 'rm') {
-        const targetId = tokens[1];
+        const rawTarget = tokens[1];
+        const targetId = rawTarget?.replace(/[<@!>]/g, '').trim();
         if (!targetId) {
             return await message.reply(ui.createStatusContainerPayload({
                 state: 'warning',
@@ -2968,11 +3100,88 @@ async function handleStaff(message, rawArgs, client, member) {
             }));
         }
         const res = access.removeStaff(targetId, member.id);
+        if (res.ok && !AuthorizationManager.isBotOwner(res.userId, client)) {
+            AuthorizationManager.removeStaff(res.userId, member.id);
+        }
         return await message.reply(ui.createStatusContainerPayload({
             state: res.ok ? 'success' : 'warning',
             emoji: '🛡️',
             title: res.ok ? 'Staff Removed' : 'Cannot Remove Staff',
             message: res.ok ? `Removed <@${res.userId}> (\`${res.userId}\`) from bot Staff.` : res.message
+        }));
+    }
+
+    if (sub === 'preset') {
+        const targetId = tokens[1]?.replace(/[<@!>]/g, '').trim();
+        const presetName = tokens[2]?.toLowerCase();
+        if (!targetId || !presetName) {
+            return await message.reply(ui.createStatusContainerPayload({
+                state: 'warning',
+                title: 'Invalid Usage',
+                message: 'Usage: `.staff preset <@user | userId> <helper|moderator|manager>`'
+            }));
+        }
+        const res = access.setPreset(targetId, presetName, member.id);
+        return await message.reply(ui.createStatusContainerPayload({
+            state: res.ok ? 'success' : 'warning',
+            emoji: '🛡️',
+            title: res.ok ? 'Staff Preset Updated' : 'Cannot Update Preset',
+            message: res.ok ? `Updated <@${targetId}> preset to \`${presetName}\`.` : res.message
+        }));
+    }
+
+    if (sub === 'permission' || sub === 'perm' || sub === 'perms') {
+        const firstArg = tokens[1]?.toLowerCase();
+        const isDirectTarget = firstArg && !['add', 'remove', 'rm'].includes(firstArg);
+        if (isDirectTarget) {
+            const targetId = tokens[1]?.replace(/[<@!>]/g, '').trim();
+            if (!targetId || !/^\d{17,20}$/.test(targetId)) {
+                return await message.reply(ui.createStatusContainerPayload({
+                    state: 'warning',
+                    title: 'Invalid User',
+                    message: 'Usage: `.staff perm <@user | userId>` or `.staff perm <add|remove> <@user | userId> <PERMISSION>`'
+                }));
+            }
+            if (!access.isTeam(targetId) && !AuthorizationManager.isStaff(targetId)) {
+                access.addStaff(targetId, member.id, 'helper');
+            }
+            if (!AuthorizationManager.isBotOwner(targetId, client) && !AuthorizationManager.getStaffInfo(targetId)) {
+                AuthorizationManager.addStaff(targetId, null, member.id);
+            }
+            const targetUser = client.users.cache.get(targetId) || await client.users.fetch(targetId).catch(() => null);
+            const staffPerms = access.getStaffPermissions(targetId);
+            return await message.reply(screens.createStaffPermissionsPayload({
+                targetId,
+                targetTag: targetUser?.username || targetUser?.tag || null,
+                avatarUrl: targetUser?.displayAvatarURL?.({ size: 128 }) || null,
+                permissions: AuthorizationManager.getEffectivePermissions(targetId),
+                allPermissions: AuthorizationManager.permissionsList || [],
+                preset: staffPerms?.preset || 'helper',
+                guild: message.guild,
+                client
+            }));
+        }
+
+        const permAction = firstArg;
+        const targetId = tokens[2]?.replace(/[<@!>]/g, '').trim();
+        const perm = tokens[3]?.toUpperCase();
+        if (!permAction || !targetId || !perm || !['add', 'remove', 'rm'].includes(permAction)) {
+            return await message.reply(ui.createStatusContainerPayload({
+                state: 'warning',
+                title: 'Invalid Usage',
+                message: 'Usage: `.staff perm <@user | userId>` or `.staff perm <add|remove> <@user | userId> <PERMISSION>`'
+            }));
+        }
+        const res = permAction === 'add'
+            ? AuthorizationManager.grantPermission(targetId, perm, member.id)
+            : AuthorizationManager.revokePermission(targetId, perm, member.id);
+        return await message.reply(ui.createStatusContainerPayload({
+            state: res.success ? 'success' : 'warning',
+            emoji: '🛡️',
+            title: res.success ? (permAction === 'add' ? 'Permission Granted' : 'Permission Revoked') : 'Permission Error',
+            message: res.success
+                ? `${permAction === 'add' ? 'Granted' : 'Revoked'} \`${perm}\` ${permAction === 'add' ? 'to' : 'from'} <@${targetId}>.\n**Current:** ${(res.permissions || []).map(p => `\`${p}\``).join(', ') || 'None'}`
+                : (res.error || 'Failed to update permission.')
         }));
     }
 
@@ -3158,6 +3367,12 @@ async function handleCustomer(message, rawArgs, client, member) {
 async function handleTicket(message, rawArgs, client, member) {
     const tokens = rawArgs.split(/\s+/).filter(Boolean);
     const sub = tokens[0]?.toLowerCase();
+
+    if (!sub || sub === 'help') {
+        const screens = require('../ui/screens');
+        const prefix = GuildSettingsManager.getPrefix(message.guild?.id) || '.';
+        return await message.reply(screens.createOwnerHelpPayload({ prefix, guild: message.guild, client }));
+    }
     const guild = message.guild;
 
     if (!guild) {
@@ -3458,6 +3673,12 @@ async function handleOwner(message, rawArgs, client, member) {
     const tokens = rawArgs.split(/\s+/).filter(Boolean);
     const sub = tokens[0]?.toLowerCase();
 
+    if (!sub || sub === 'help') {
+        const screens = require('../ui/screens');
+        const prefix = GuildSettingsManager.getPrefix(message.guild?.id) || '.';
+        return await message.reply(screens.createOwnerHelpPayload({ prefix, guild: message.guild, client }));
+    }
+
     if (sub === 'ping') {
         const sent = await message.reply('🏓 Pinging...');
         const latency = sent.createdTimestamp - message.createdTimestamp;
@@ -3651,11 +3872,12 @@ async function handleOwner(message, rawArgs, client, member) {
                 return await message.reply(ui.fromLegacyEmbed(MusicEmbedManager.createGenericErrorEmbed('Action Redundant', `<@${target}> is already the Primary Bot Owner with unrestricted system access.`)));
             }
 
-            // Add staff member
+            // Add staff member (sync both AuthorizationManager and utils/access)
             const res = AuthorizationManager.addStaff(target, null, member.id, duration);
             if (!res.success) {
                 return await message.reply(ui.fromLegacyEmbed(MusicEmbedManager.createGenericErrorEmbed('Staff Add Failed', res.error || 'Failed to add staff member.')));
             }
+            try { require('../utils/access').addStaff(target, member.id, 'helper'); } catch (_) {}
 
             let targetUser = client.users.cache.get(target);
             if (!targetUser) {
@@ -3793,7 +4015,9 @@ async function handleOwner(message, rawArgs, client, member) {
         });
     }
 
-    return await message.reply('❌ Available owner commands: `ping`, `stats`, `guilds`, `leave`, `sync`, `reload`, `reloadcmd`, `restart`, `shutdown`, `maintenance`, `staff`');
+    const screens = require('../ui/screens');
+    const prefix = GuildSettingsManager.getPrefix(message.guild?.id) || '.';
+    return await message.reply(screens.createOwnerHelpPayload({ prefix, guild: message.guild, client }));
 }
 
 handleMessage.handleMessage = handleMessage;

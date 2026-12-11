@@ -40,6 +40,14 @@ function sanitizeText(str, caller) {
         if (lower.includes('youtube')) return appEmojis.fallback.youtube;
         if (lower.includes('spotify')) return appEmojis.fallback.spotify;
         if (lower.includes('link')) return appEmojis.fallback.link;
+        if (lower.includes('shuffle')) return appEmojis.fallback.shuffle;
+        if (lower.includes('loop')) return appEmojis.fallback.loop;
+        if (lower.includes('autoplay')) return appEmojis.fallback.autoplay;
+        if (lower.includes('previous') || lower.includes('pervious')) return appEmojis.fallback.previous;
+        if (lower.includes('skip')) return appEmojis.fallback.skip;
+        if (lower.includes('stop')) return appEmojis.fallback.stop;
+        if (lower.includes('pause')) return appEmojis.fallback.pause;
+        if (lower.includes('play')) return appEmojis.fallback.play;
         return appEmojis.fallback.default;
     });
 

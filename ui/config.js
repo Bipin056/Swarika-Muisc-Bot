@@ -23,12 +23,13 @@ module.exports = {
     inviteUrl: config.bot?.invite || `https://discord.com/oauth2/authorize?client_id=${process.env.CLIENT_ID || 'YOUR_CLIENT_ID'}&permissions=3148800&scope=bot%20applications.commands`,
 
     colors: {
-        primary: parseHexColor(process.env.EMBED_COLOR || '#3B82F6', 0x3B82F6), // Blue-styled primary
+        primary: parseHexColor(process.env.EMBED_COLOR || '#8B5CF6', 0x8B5CF6), // Swarika purple primary
+        purple: 0x8B5CF6,
         blue: 0x3B82F6,
         success: 0x10B981,
         error: 0xEF4444,
         warning: 0xF59E0B,
-        info: 0x3B82F6
+        info: 0x8B5CF6
     },
 
     get sources() {
@@ -51,7 +52,7 @@ module.exports = {
         filters: '🎛️',
         playlist: '💿',
         favorites: '❤️',
-        autoplay247: '♾️',
+        get autoplay247() { return require('../config/emojis').autoplay; },
         settings: '⚙️',
         premium: '💎',
         stats: '📊',
@@ -62,14 +63,14 @@ module.exports = {
         success: '✅',
         error: '❌',
         warning: '⚠️',
-        prev: '⏮️',
-        pause: '⏸️',
-        play: '▶️',
-        next: '⏭️',
-        stop: '⏹️',
-        loop: '🔁',
-        shuffle: '🔀',
-        autoplay: '♾️',
+        get prev() { return require('../config/emojis').previous; },
+        get pause() { return require('../config/emojis').pause; },
+        get play() { return require('../config/emojis').play; },
+        get next() { return require('../config/emojis').skip; },
+        get stop() { return require('../config/emojis').stop; },
+        get loop() { return require('../config/emojis').loop; },
+        get shuffle() { return require('../config/emojis').shuffle; },
+        get autoplay() { return require('../config/emojis').autoplay; },
         volume: '🔊',
         home: '🏠',
         back: '◀️'

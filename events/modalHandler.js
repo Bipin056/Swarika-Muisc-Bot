@@ -17,6 +17,44 @@ module.exports = {
         try {
             // Handle select menus
             if (interaction.isStringSelectMenu() || (typeof interaction.isAnySelectMenu === 'function' && interaction.isAnySelectMenu())) {
+                if (interaction.customId.startsWith('staff_perm_select:')) {
+                    const targetId = interaction.customId.split(':')[1];
+                    const AuthorizationManager = require('../src/AuthorizationManager');
+                    const access = require('../utils/access');
+                    const screens = require('../ui/screens');
+                    if (!AuthorizationManager.isBotOwner(interaction.user.id, client)) {
+                        return await interaction.reply(ui.createStatusContainerPayload({
+                            state: 'error',
+                            title: 'No Permission',
+                            message: 'Only **Bot Owners** can modify staff permissions.',
+                            ephemeral: true
+                        })).catch(() => {});
+                    }
+                    const selected = Array.isArray(interaction.values) ? interaction.values : [];
+                    const allPerms = AuthorizationManager.permissionsList || [];
+                    if (!AuthorizationManager.getStaffInfo(targetId) && !AuthorizationManager.isBotOwner(targetId, client)) {
+                        AuthorizationManager.addStaff(targetId, null, interaction.user.id);
+                    }
+                    for (const p of allPerms) {
+                        if (selected.includes(p)) {
+                            AuthorizationManager.grantPermission(targetId, p, interaction.user.id);
+                        } else {
+                            AuthorizationManager.revokePermission(targetId, p, interaction.user.id);
+                        }
+                    }
+                    const targetUser = client.users.cache.get(targetId) || await client.users.fetch(targetId).catch(() => null);
+                    const staffRec = access.getStaffPermissions(targetId);
+                    return await interaction.update(screens.createStaffPermissionsPayload({
+                        targetId,
+                        targetTag: targetUser?.username || targetUser?.tag || null,
+                        avatarUrl: targetUser?.displayAvatarURL?.({ size: 128 }) || null,
+                        permissions: AuthorizationManager.getEffectivePermissions(targetId),
+                        allPermissions: allPerms,
+                        preset: staffRec?.preset || 'helper',
+                        guild,
+                        client
+                    })).catch(() => {});
+                }
                 if (interaction.customId.startsWith('staffpanel:')) {
                     const { handleTeamCommandInteraction } = require('../handlers/teamCommands');
                     return await handleTeamCommandInteraction(interaction, client);

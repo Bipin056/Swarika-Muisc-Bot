@@ -126,6 +126,50 @@ module.exports = {
                 category: 'home'
             })).catch(() => {});
         }
+        if (interaction.customId.startsWith('staff_perm_all:') || interaction.customId.startsWith('staff_perm_clear:')) {
+            const isGrantAll = interaction.customId.startsWith('staff_perm_all:');
+            const targetId = interaction.customId.split(':')[1];
+            const AuthorizationManager = require('../src/AuthorizationManager');
+            const access = require('../utils/access');
+            const ui = require('../ui/components');
+            const screens = require('../ui/screens');
+            if (!AuthorizationManager.isBotOwner(interaction.user.id, client)) {
+                return await interaction.reply(ui.createStatusContainerPayload({
+                    state: 'error',
+                    title: 'No Permission',
+                    message: 'Only **Bot Owners** can modify staff permissions.',
+                    ephemeral: true
+                })).catch(() => {});
+            }
+            const allPerms = AuthorizationManager.permissionsList || [];
+            if (!AuthorizationManager.getStaffInfo(targetId) && !AuthorizationManager.isBotOwner(targetId, client)) {
+                AuthorizationManager.addStaff(targetId, null, interaction.user.id);
+            }
+            if (isGrantAll) {
+                for (const p of allPerms) {
+                    AuthorizationManager.grantPermission(targetId, p, interaction.user.id);
+                }
+                const { ASSIGNABLE_GROUPS } = require('../config/permissions');
+                access.setStaffGroups(targetId, ASSIGNABLE_GROUPS, interaction.user.id);
+            } else {
+                for (const p of allPerms) {
+                    AuthorizationManager.revokePermission(targetId, p, interaction.user.id);
+                }
+                access.setPreset(targetId, 'helper', interaction.user.id);
+            }
+            const targetUser = client.users.cache.get(targetId) || await client.users.fetch(targetId).catch(() => null);
+            const staffRec = access.getStaffPermissions(targetId);
+            return await interaction.update(screens.createStaffPermissionsPayload({
+                targetId,
+                targetTag: targetUser?.username || targetUser?.tag || null,
+                avatarUrl: targetUser?.displayAvatarURL?.({ size: 128 }) || null,
+                permissions: AuthorizationManager.getEffectivePermissions(targetId),
+                allPermissions: allPerms,
+                preset: staffRec?.preset || 'helper',
+                guild,
+                client
+            })).catch(() => {});
+        }
         if (interaction.customId.startsWith('staff_page_')) {
             const access = require('../utils/access');
             const ui = require('../ui/components');
@@ -145,8 +189,8 @@ module.exports = {
             return await HelpSystem.handleButtonInteraction(interaction);
         }
 
-        // Queue view, pagination, and close buttons (read-only, doesn't require voice channel)
-        if (interaction.customId === 'queue_view' || interaction.customId.startsWith('queue_prev_') || interaction.customId.startsWith('queue_next_') || interaction.customId === 'queue_close') {
+        // Queue view, pagination, track controls, and close buttons
+        if (interaction.customId.startsWith('q:') || interaction.customId === 'queue_view' || interaction.customId.startsWith('queue_prev_') || interaction.customId.startsWith('queue_next_') || interaction.customId === 'queue_close') {
             return await this.handleQueuePagination(interaction, client);
         }
 
@@ -956,49 +1000,232 @@ module.exports = {
     },
 
     async handleQueuePagination(interaction, client) {
-        const guild = interaction.guild;
-        const player = client.players?.get(guild?.id);
         const ui = require('../ui/components');
         const screens = require('../ui/screens');
+        const QueueService = require('../src/services/QueueService');
+        const guild = interaction.guild;
+        const guildId = guild?.id || '0';
+        const player = client.players?.get(guildId);
+        const customId = interaction.customId || '';
 
-        if (interaction.customId === 'queue_close') {
-            return await interaction.update(ui.createStatusContainerPayload({
-                state: 'info',
-                emoji: ui.uiConfig.emojis.queue,
-                title: 'Queue Closed',
-                message: 'The queue viewer has been closed.'
-            })).catch(() => {});
-        }
-
-        const isInitialOpen = interaction.customId === 'queue_view';
-
-        if (!player || (!player.currentTrack && (!player.queue || player.queue.length === 0))) {
-            const emptyPayload = ui.createStatusContainerPayload({
-                state: 'info',
-                emoji: ui.uiConfig.emojis.queue,
-                title: 'Queue Empty',
-                message: 'There are no tracks in the queue.',
-                ephemeral: isInitialOpen
-            });
-            if (isInitialOpen) {
-                return await interaction.reply(emptyPayload).catch(() => {});
-            } else {
-                return await interaction.update(emptyPayload).catch(() => {});
+        try {
+            if (customId === 'queue_close') {
+                return await interaction.update(ui.createStatusContainerPayload({
+                    state: 'info',
+                    emoji: ui.uiConfig.emojis.queue,
+                    title: 'Queue Closed',
+                    message: 'The queue viewer has been closed.'
+                })).catch(() => {});
             }
-        }
 
-        let targetPage = 1;
-        if (!isInitialOpen) {
-            const raw = parseInt(interaction.customId.replace('queue_prev_', '').replace('queue_next_', ''), 10);
-            targetPage = isNaN(raw) ? 1 : raw;
-        }
+            // Track Controls Panel actions: q:ctrl:<action>:<guildId>:<uid>
+            if (customId.startsWith('q:ctrl:')) {
+                const [, , action, targetGuildId, uid] = customId.split(':');
+                const targetPlayer = client.players?.get(targetGuildId || guildId);
+                if (!targetPlayer) {
+                    return await interaction.update(screens.createTrackControlsPayload({
+                        guildId: targetGuildId || guildId,
+                        missing: true
+                    })).catch(() => {});
+                }
 
-        const { payload } = screens.createQueuePayload(player, targetPage);
-        if (isInitialOpen) {
-            payload.flags = payload.flags | ui.MessageFlags.Ephemeral;
-            return await interaction.reply(payload).catch(() => {});
-        } else {
+                const idx = QueueService.findTrackIndexByUid(targetPlayer, uid);
+                if (idx === -1) {
+                    return await interaction.update(screens.createTrackControlsPayload({
+                        player: targetPlayer,
+                        guildId: targetGuildId || guildId,
+                        missing: true
+                    })).catch(() => {});
+                }
+
+                const track = targetPlayer.queue[idx];
+                const perm = QueueService.canControlTrack(interaction.member, targetPlayer, track);
+                if (!perm.allowed) {
+                    return await interaction.update(screens.createTrackControlsPayload({
+                        player: targetPlayer,
+                        track,
+                        position: idx + 1,
+                        totalUpcoming: targetPlayer.queue.length,
+                        guildId: targetGuildId || guildId,
+                        readOnly: true,
+                        readOnlyNote: perm.reason
+                    })).catch(() => {});
+                }
+
+                if (action === 'play') {
+                    await QueueService.playNowByUid(targetPlayer, uid);
+                    return await interaction.update(screens.createTrackControlsPayload({
+                        player: targetPlayer,
+                        guildId: targetGuildId || guildId,
+                        missing: true
+                    })).catch(() => {});
+                }
+                if (action === 'up') {
+                    QueueService.moveUpByUid(targetPlayer, uid);
+                } else if (action === 'down') {
+                    QueueService.moveDownByUid(targetPlayer, uid);
+                } else if (action === 'top') {
+                    QueueService.moveToTopByUid(targetPlayer, uid);
+                } else if (action === 'remove') {
+                    QueueService.removeByUid(targetPlayer, uid);
+                    return await interaction.update(screens.createTrackControlsPayload({
+                        player: targetPlayer,
+                        guildId: targetGuildId || guildId,
+                        missing: true
+                    })).catch(() => {});
+                }
+
+                const newIdx = QueueService.findTrackIndexByUid(targetPlayer, uid);
+                if (newIdx === -1) {
+                    return await interaction.update(screens.createTrackControlsPayload({
+                        player: targetPlayer,
+                        guildId: targetGuildId || guildId,
+                        missing: true
+                    })).catch(() => {});
+                }
+
+                return await interaction.update(screens.createTrackControlsPayload({
+                    player: targetPlayer,
+                    track: targetPlayer.queue[newIdx],
+                    position: newIdx + 1,
+                    totalUpcoming: targetPlayer.queue.length,
+                    guildId: targetGuildId || guildId
+                })).catch(() => {});
+            }
+
+            // Open Track Controls Panel: q:track:<guildId>:<uid>
+            if (customId.startsWith('q:track:')) {
+                const [, , targetGuildId, uid] = customId.split(':');
+                const targetPlayer = client.players?.get(targetGuildId || guildId);
+                if (!targetPlayer) {
+                    const p = screens.createTrackControlsPayload({ guildId: targetGuildId || guildId, missing: true });
+                    p.flags = p.flags | ui.MessageFlags.Ephemeral;
+                    return await interaction.reply(p).catch(() => {});
+                }
+
+                const idx = QueueService.findTrackIndexByUid(targetPlayer, uid);
+                if (idx === -1) {
+                    const p = screens.createTrackControlsPayload({ player: targetPlayer, guildId: targetGuildId || guildId, missing: true });
+                    p.flags = p.flags | ui.MessageFlags.Ephemeral;
+                    return await interaction.reply(p).catch(() => {});
+                }
+
+                const track = targetPlayer.queue[idx];
+                const perm = QueueService.canControlTrack(interaction.member, targetPlayer, track);
+                const payload = screens.createTrackControlsPayload({
+                    player: targetPlayer,
+                    track,
+                    position: idx + 1,
+                    totalUpcoming: targetPlayer.queue.length,
+                    guildId: targetGuildId || guildId,
+                    readOnly: !perm.allowed,
+                    readOnlyNote: perm.allowed ? null : perm.reason
+                });
+                payload.flags = payload.flags | ui.MessageFlags.Ephemeral;
+                await interaction.reply(payload).catch(() => {});
+
+                // Disable Track Controls panel after 5 minutes of inactivity
+                const expiry = setTimeout(async () => {
+                    try {
+                        const curIdx = QueueService.findTrackIndexByUid(targetPlayer, uid);
+                        const expiredPayload = curIdx === -1
+                            ? screens.createTrackControlsPayload({ player: targetPlayer, guildId: targetGuildId || guildId, missing: true, expired: true })
+                            : screens.createTrackControlsPayload({
+                                player: targetPlayer,
+                                track: targetPlayer.queue[curIdx],
+                                position: curIdx + 1,
+                                totalUpcoming: targetPlayer.queue.length,
+                                guildId: targetGuildId || guildId,
+                                expired: true
+                            });
+                        expiredPayload.flags = expiredPayload.flags | ui.MessageFlags.Ephemeral;
+                        await interaction.editReply(expiredPayload).catch(() => {});
+                    } catch (_) {}
+                }, 5 * 60 * 1000);
+                if (typeof expiry.unref === 'function') expiry.unref();
+                return;
+            }
+
+            // New Queue Pagination: q:page:<guildId>:<first|prev|next|last>:<ownerId>
+            if (customId.startsWith('q:page:')) {
+                const [, , targetGuildId, dir, ownerId] = customId.split(':');
+                if (ownerId && ownerId !== '0' && String(interaction.user?.id) !== String(ownerId)) {
+                    return await interaction.reply(ui.createStatusContainerPayload({
+                        state: 'warning',
+                        title: 'Not Your Queue Menu',
+                        message: 'Only the user who opened this queue can use its pagination buttons.',
+                        ephemeral: true
+                    })).catch(() => {});
+                }
+
+                const targetPlayer = client.players?.get(targetGuildId || guildId);
+                if (!targetPlayer || (!targetPlayer.currentTrack && (!targetPlayer.queue || targetPlayer.queue.length === 0))) {
+                    const { payload } = screens.createQueuePayload(targetPlayer || { guild, queue: [] }, 1, { ownerId: ownerId || interaction.user?.id });
+                    return await interaction.update(payload).catch(() => {});
+                }
+
+                const existing = QueueService.touchOpenQueue(targetGuildId || guildId, interaction.message?.id);
+                const curPage = existing?.page || 1;
+                const totalPages = Math.max(1, Math.ceil((targetPlayer.queue?.length || 0) / 5));
+
+                let nextPage = curPage;
+                if (dir === 'first') nextPage = 1;
+                else if (dir === 'prev') nextPage = Math.max(1, curPage - 1);
+                else if (dir === 'next') nextPage = Math.min(totalPages, curPage + 1);
+                else if (dir === 'last') nextPage = totalPages;
+
+                const { payload, currentPage } = screens.createQueuePayload(targetPlayer, nextPage, { ownerId: ownerId || interaction.user?.id });
+                QueueService.touchOpenQueue(targetGuildId || guildId, interaction.message?.id, currentPage);
+                return await interaction.update(payload).catch(() => {});
+            }
+
+            // Initial open from Now Playing "Queue" button (queue_view) or legacy queue_prev_/queue_next_
+            const isInitialOpen = customId === 'queue_view';
+            if (!player || (!player.currentTrack && (!player.queue || player.queue.length === 0))) {
+                const { payload } = screens.createQueuePayload(player || { guild, queue: [] }, 1, { ownerId: interaction.user?.id });
+                if (isInitialOpen) {
+                    payload.flags = payload.flags | ui.MessageFlags.Ephemeral;
+                    return await interaction.reply(payload).catch(() => {});
+                }
+                return await interaction.update(payload).catch(() => {});
+            }
+
+            let targetPage = 1;
+            if (!isInitialOpen) {
+                const raw = parseInt(customId.replace('queue_prev_', '').replace('queue_next_', ''), 10);
+                targetPage = isNaN(raw) ? 1 : raw;
+            }
+
+            const { payload, currentPage } = screens.createQueuePayload(player, targetPage, { ownerId: interaction.user?.id });
+            if (isInitialOpen) {
+                payload.flags = payload.flags | ui.MessageFlags.Ephemeral;
+                const replyMsg = await interaction.reply({ ...payload, withResponse: true }).catch(() => null);
+                const msgObj = replyMsg?.resource?.message || replyMsg;
+                if (msgObj?.id) {
+                    QueueService.registerOpenQueueMessage({
+                        guildId,
+                        message: msgObj,
+                        client,
+                        ownerId: interaction.user?.id,
+                        page: currentPage
+                    });
+                }
+                return;
+            }
             return await interaction.update(payload).catch(() => {});
+        } catch (err) {
+            console.error('[QueueButton] Error:', err);
+            const errPayload = ui.createStatusContainerPayload({
+                state: 'error',
+                title: 'Queue Error',
+                message: 'Could not process that queue action.',
+                ephemeral: true
+            });
+            if (interaction.replied || interaction.deferred) {
+                await interaction.followUp(errPayload).catch(() => {});
+            } else {
+                await interaction.reply(errPayload).catch(() => {});
+            }
         }
     }
 };

@@ -2,6 +2,7 @@ const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('
 const config = require('../config');
 const LanguageManager = require('./LanguageManager');
 const EmojiHelper = require('./EmojiHelper');
+const appEmojis = require('../config/emojis');
 
 class MusicEmbedManager {
     constructor(client) {
@@ -357,7 +358,7 @@ class MusicEmbedManager {
 
         const nowPlaying = playlistStats?.currentTitle || (firstPlaying && tracks[0]?.title ? tracks[0].title : null);
         if (nowPlaying) {
-            desc += `\n\n▶️ **Now Playing:**\n${nowPlaying}`;
+            desc += `\n\n${appEmojis.play} **Now Playing:**\n${nowPlaying}`;
         }
 
         if (reqMention) {
@@ -408,7 +409,7 @@ class MusicEmbedManager {
         const artist = track?.artist ? `\n${track.artist}` : '';
         const by = member ? `\n\nPaused by: ${member}` : '';
         return MusicEmbedManager.createStatusEmbed({
-            title: '⏸️ Playback Paused',
+            title: `${appEmojis.pause} Playback Paused`,
             description: `**${title}**${artist}${by}`,
             thumbnail: track?.thumbnail || null,
             member
@@ -420,7 +421,7 @@ class MusicEmbedManager {
         const artist = track?.artist ? `\n${track.artist}` : '';
         const by = member ? `\n\nResumed by: ${member}` : '';
         return MusicEmbedManager.createStatusEmbed({
-            title: '▶️ Playback Resumed',
+            title: `${appEmojis.play} Playback Resumed`,
             description: `**${title}**${artist}${by}`,
             thumbnail: track?.thumbnail || null,
             member
@@ -432,7 +433,7 @@ class MusicEmbedManager {
         const artist = track?.artist ? `\n${track.artist}` : '';
         const by = member ? `\n\nSkipped by: ${member}` : '';
         return MusicEmbedManager.createStatusEmbed({
-            title: '⏭️ Song Skipped',
+            title: `${appEmojis.skip} Song Skipped`,
             description: `Skipped:\n**${title}**${artist}${by}`,
             thumbnail: track?.thumbnail || null,
             member
@@ -443,7 +444,7 @@ class MusicEmbedManager {
         const by = member ? `\n\nStopped by: ${member}` : '';
         const qText = queueLength > 0 ? `\n${queueLength} songs were removed from the queue.` : '\nQueue cleared.';
         return MusicEmbedManager.createStatusEmbed({
-            title: '⏹️ Playback Stopped',
+            title: `${appEmojis.stop} Playback Stopped`,
             description: `The music player has been stopped.${qText}${by}`,
             member
         });
@@ -464,7 +465,7 @@ class MusicEmbedManager {
         if (mode === 'track' || mode === true || mode === 'Song') modeLabel = 'Song';
         else if (mode === 'queue' || mode === 'Queue') modeLabel = 'Queue';
         return MusicEmbedManager.createStatusEmbed({
-            title: '🔁 Loop Updated',
+            title: `${appEmojis.loop} Loop Updated`,
             description: `Mode: **${modeLabel}**${by}`,
             member
         });
@@ -473,14 +474,14 @@ class MusicEmbedManager {
     static createShuffleEmbed(count, member = null) {
         const by = member ? `\n\nShuffled by: ${member}` : '';
         return MusicEmbedManager.createStatusEmbed({
-            title: '🔀 Queue Shuffled',
+            title: `${appEmojis.shuffle} Queue Shuffled`,
             description: `**${count} songs** have been shuffled.${by}`,
             member
         });
     }
 
     static createAutoplayEmbed(enabled, member = null) {
-        const title = enabled ? '♾️ Autoplay Enabled' : '⛔ Autoplay Disabled';
+        const title = enabled ? `${appEmojis.autoplay} Autoplay Enabled` : '⛔ Autoplay Disabled';
         const desc = enabled
             ? 'Recommended songs will automatically play when the queue ends.'
             : 'Playback will stop when the queue ends.';
@@ -527,7 +528,7 @@ class MusicEmbedManager {
         const title = track?.title || 'Track';
         const by = member ? `\n\nJumped by: ${member}` : '';
         return MusicEmbedManager.createStatusEmbed({
-            title: '⏭️ Jumped to Track',
+            title: `${appEmojis.skip} Jumped to Track`,
             description: `Jumped to **#${position}**:\n**${title}**${by}`,
             thumbnail: track?.thumbnail || null,
             member
@@ -548,7 +549,7 @@ class MusicEmbedManager {
         const title = track?.title || 'Previous Track';
         const artist = track?.artist ? `\n${track.artist}` : '';
         return MusicEmbedManager.createStatusEmbed({
-            title: '⏮️ Playing Previous Track',
+            title: `${appEmojis.previous} Playing Previous Track`,
             description: `**${title}**${artist}`,
             thumbnail: track?.thumbnail || null,
             member
@@ -755,7 +756,7 @@ class MusicEmbedManager {
             const artist = (t.artist || t.author || t.channelTitle || '').replace(/[\r\n]+/g, ' ').trim();
             const artistSuffix = artist ? ` - ${artist}` : '';
             if (t.isCurrent) {
-                return `▶️ **${num}. ${title}${artistSuffix}**`;
+                return `${appEmojis.play} **${num}. ${title}${artistSuffix}**`;
             } else {
                 return `${num}. ${title}${artistSuffix}`;
             }
@@ -789,7 +790,7 @@ class MusicEmbedManager {
             .setCustomId(`queue_next_${currentPage + 1}`)
             .setLabel('Next')
             .setStyle(ButtonStyle.Secondary)
-            .setEmoji('▶')
+            .setEmoji(appEmojis.asObject('play'))
             .setDisabled(currentPage >= totalPages);
 
         const closeButton = new ButtonBuilder()
@@ -1033,14 +1034,14 @@ class MusicEmbedManager {
      * Never show YouTube when actual playback source is Spotify.
      */
     static getRealSourceDisplay(track) {
-        if (!track) return '▶️ Source: YouTube';
+        if (!track) return `${appEmojis.play} Source: YouTube`;
 
         const pSource = String(track.playbackSource || '').toLowerCase().trim();
         const sSource = String(track.source || track.sourcePlatform || track.platform || '').toLowerCase().trim();
         const url = String(track.url || track.sourceUrl || '').toLowerCase();
 
         if (track.requestedSource === 'spotify' && pSource === 'youtube') {
-            return `${EmojiHelper.getSpotifyEmoji()} Catalog: Spotify · ▶️ Playback: YouTube`;
+            return `${EmojiHelper.getSpotifyEmoji()} Catalog: Spotify · ${appEmojis.play} Playback: YouTube`;
         }
 
         // 1. SoundCloud
@@ -1065,7 +1066,7 @@ class MusicEmbedManager {
         }
 
         // 4. YouTube (default / resolved playback source)
-        return '▶️ Source: YouTube';
+        return `${appEmojis.play} Source: YouTube`;
     }
 
     /**
@@ -1144,7 +1145,7 @@ class MusicEmbedManager {
         const volVal = player?.volume ?? 100;
         const loopVal = player?.loop === 'track' ? 'Track' : (player?.loop === 'queue' ? 'Queue' : 'Off');
         const filterVal = player?.currentFilter ? String(player.currentFilter).toUpperCase() : 'Off';
-        const statusLine = `> 🔊 Volume: \`${volVal}%\` • 🔁 Loop: \`${loopVal}\` • 🎛️ Filter: \`${filterVal}\``;
+        const statusLine = `> 🔊 Volume: \`${volVal}%\` • ${appEmojis.loop} Loop: \`${loopVal}\` • 🎛️ Filter: \`${filterVal}\``;
 
         // Check if paused due to empty voice channel (Spec 30)
         const isEmptyVc = player?.state === 'EMPTY_VC_PAUSED' || player?.pauseReasons?.has('empty_vc') || player?.pauseReasons?.has('alone');
@@ -1157,9 +1158,9 @@ class MusicEmbedManager {
 
         // 6. Consistent Title (Spec 5, 30, 37)
         const musicEmoji = EmojiHelper.getMusicEmoji(player?.guild, this.client);
-        let title = player?.paused ? '⏸️ PAUSED' : `${musicEmoji} NOW PLAYING`;
+        let title = player?.paused ? `${appEmojis.pause} PAUSED` : `${musicEmoji} NOW PLAYING`;
         if (isEmptyVc) {
-            title = '⏸️ Playback Paused';
+            title = `${appEmojis.pause} Playback Paused`;
         }
 
         // 7. Branding & Colors (Swarika Royal Violet #7C3AED default with custom server override)
@@ -1392,7 +1393,7 @@ class MusicEmbedManager {
             .setCustomId(`music_previous:${requesterId}:${sessionId}`)
             .setLabel('Previous')
             .setStyle(ButtonStyle.Secondary)
-            .setEmoji('⏮')
+            .setEmoji(appEmojis.asObject('previous'))
             .setDisabled(disabled || !hasPrevious);
 
         // Pause/Resume button
@@ -1400,7 +1401,7 @@ class MusicEmbedManager {
             .setCustomId(`music_pause:${requesterId}:${sessionId}`)
             .setLabel(player.paused ? 'Resume' : 'Pause')
             .setStyle(player.paused ? ButtonStyle.Success : ButtonStyle.Secondary)
-            .setEmoji(player.paused ? '▶' : '⏸')
+            .setEmoji(appEmojis.asObject(player.paused ? 'play' : 'pause'))
             .setDisabled(disabled);
 
         // Skip button
@@ -1408,7 +1409,7 @@ class MusicEmbedManager {
             .setCustomId(`music_skip:${requesterId}:${sessionId}`)
             .setLabel('Skip')
             .setStyle(ButtonStyle.Secondary)
-            .setEmoji('⏭')
+            .setEmoji(appEmojis.asObject('skip'))
             .setDisabled(disabled || (!player.queue || player.queue.length === 0));
 
         // Stop button
@@ -1416,7 +1417,7 @@ class MusicEmbedManager {
             .setCustomId(`music_stop:${requesterId}:${sessionId}`)
             .setLabel('Stop')
             .setStyle(ButtonStyle.Secondary)
-            .setEmoji('⏹')
+            .setEmoji(appEmojis.asObject('stop'))
             .setDisabled(disabled);
 
         // Loop button - cycles through off -> track -> queue
@@ -1431,7 +1432,7 @@ class MusicEmbedManager {
             .setCustomId(`music_loop:${requesterId}:${sessionId}`)
             .setLabel(loopLabel)
             .setStyle(loopStyle)
-            .setEmoji('↪')
+            .setEmoji(appEmojis.asObject('loop'))
             .setDisabled(disabled);
 
         // Queue button
@@ -1448,7 +1449,7 @@ class MusicEmbedManager {
             .setCustomId(`music_shuffle:${requesterId}:${sessionId}`)
             .setLabel('Shuffle')
             .setStyle(ButtonStyle.Secondary)
-            .setEmoji('🔀')
+            .setEmoji(appEmojis.asObject('shuffle'))
             .setDisabled(disabled || !hasShuffleQueue);
 
         // Volume button
@@ -1469,12 +1470,11 @@ class MusicEmbedManager {
 
         // Autoplay button (server/player specific)
         const isAutoplay = Boolean(player.autoplay);
-        const autoplayEmoji = EmojiHelper.getButtonEmoji(player.guild, player.guild?.client);
         const autoplayButton = new ButtonBuilder()
             .setCustomId(`music_autoplay:${requesterId}:${sessionId}`)
             .setLabel(isAutoplay ? 'Autoplay: ON' : 'Autoplay')
             .setStyle(isAutoplay ? ButtonStyle.Success : ButtonStyle.Secondary)
-            .setEmoji(autoplayEmoji)
+            .setEmoji(appEmojis.asObject('autoplay'))
             .setDisabled(disabled);
 
         // ROW 1: Previous, Pause, Skip, Stop, Loop (5 buttons)

@@ -27,6 +27,17 @@ const ALL_PERMISSIONS = [
     'PROMO_MANAGE'
 ];
 
+const PERM_TO_ACCESS_GROUP = Object.freeze({
+    PREMIUM_GRANT: 'premium_manage',
+    PREMIUM_REVOKE: 'premium_manage',
+    PREMIUM_EXTEND: 'premium_manage',
+    PREMIUM_VIEW: 'premium_manage',
+    NOPREFIX_GRANT: 'np_manage',
+    NOPREFIX_REVOKE: 'np_manage',
+    NOPREFIX_VIEW: 'np_manage',
+    CUSTOMER_VIEW: 'user_tools'
+});
+
 class AuthorizationManager {
     constructor() {
         this.db = db;
@@ -266,9 +277,15 @@ class AuthorizationManager {
             return { success: false, error: `Invalid permission: ${permission}. Valid: ${ALL_PERMISSIONS.join(', ')}` };
         }
 
-        const staff = this.db.data.staff[targetId];
+        let staff = this.db.data.staff[targetId];
         if (!staff) {
-            return { success: false, error: 'User is not a staff member' };
+            const access = require('../utils/access');
+            if (access.isTeam(targetId)) {
+                this.addStaff(targetId, null, updatedBy);
+                staff = this.db.data.staff[targetId];
+            } else {
+                return { success: false, error: 'User is not a staff member. Add them first with `.staff add @user` or `.owner staff add @user`.' };
+            }
         }
 
         if (!staff.permissions.includes(permission)) {
@@ -277,14 +294,30 @@ class AuthorizationManager {
             this.logAudit('staff_permission_added', targetId, updatedBy, { permission });
         }
 
+        const mappedGroup = PERM_TO_ACCESS_GROUP[permission];
+        if (mappedGroup) {
+            try {
+                const access = require('../utils/access');
+                if (access.isStaff(targetId)) {
+                    access.grantPermission(targetId, mappedGroup, updatedBy);
+                }
+            } catch (_) {}
+        }
+
         return { success: true, permissions: staff.permissions };
     }
 
     removeStaffPermission(userId, permission, updatedBy = 'Owner') {
         const targetId = String(userId);
-        const staff = this.db.data.staff[targetId];
+        let staff = this.db.data.staff[targetId];
         if (!staff) {
-            return { success: false, error: 'User is not a staff member' };
+            const access = require('../utils/access');
+            if (access.isTeam(targetId)) {
+                this.addStaff(targetId, null, updatedBy);
+                staff = this.db.data.staff[targetId];
+            } else {
+                return { success: false, error: 'User is not a staff member. Add them first with `.staff add @user` or `.owner staff add @user`.' };
+            }
         }
 
         const idx = staff.permissions.indexOf(permission);
@@ -292,6 +325,19 @@ class AuthorizationManager {
             staff.permissions.splice(idx, 1);
             this.db.save();
             this.logAudit('staff_permission_removed', targetId, updatedBy, { permission });
+        }
+
+        const mappedGroup = PERM_TO_ACCESS_GROUP[permission];
+        if (mappedGroup) {
+            const stillHasGroupPerm = staff.permissions.some(p => PERM_TO_ACCESS_GROUP[p] === mappedGroup);
+            if (!stillHasGroupPerm) {
+                try {
+                    const access = require('../utils/access');
+                    if (access.isStaff(targetId)) {
+                        access.revokePermission(targetId, mappedGroup, updatedBy);
+                    }
+                } catch (_) {}
+            }
         }
 
         return { success: true, permissions: staff.permissions };

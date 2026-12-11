@@ -1,7 +1,7 @@
 # Complete Command Reference
 
 > Auto-generated from [commandRegistry.js](../handlers/commandRegistry.js) via `npm run docs:commands`. Do not edit manually.
-> **Totals:** `85` commands (`44` public, `41` team-only, `30` slash+prefix, `55` prefix-only).
+> **Totals:** `86` commands (`45` public, `41` team-only, `34` slash+prefix, `52` prefix-only).
 
 ## Public Commands
 
@@ -28,15 +28,15 @@
 | Command | Aliases | Usage | Description | Access | Type |
 |---|---|---|---|---|---|
 | `checkqueue` | `cq` | `/checkqueue` | Checks every queued song for a valid playable source asynchronously | Everyone | Slash & Prefix |
+| `clearqueue` | `clear` | `/clearqueue` | Clear all upcoming tracks in the queue | Voice Channel / DJ | Slash & Prefix |
+| `jump` | — | `/jump <position>` | Jump directly to a track in the queue | Voice Channel / DJ | Slash & Prefix |
 | `loop` | `l` | `/loop` | Set the playback loop mode | Voice Channel / DJ | Slash & Prefix |
+| `move` | — | `/move <from> <to>` | Move a queued track to a new position | Voice Channel / DJ | Slash & Prefix |
 | `queue` | `q` | `/queue [page]` | Shows the current music queue | Everyone | Slash & Prefix |
+| `remove` | `rm` | `/remove <position>` | Remove a track from the queue by position | Voice Channel / DJ | Slash & Prefix |
 | `shuffle` | `sh` | `/shuffle` | Shuffles the current music queue | Voice Channel / DJ | Slash & Prefix |
-| `remove` | `rm` | `.remove <position>` | Remove a track from the queue by position | Voice Channel / DJ | Prefix-only |
-| `clear` | — | `.clear` | Clear all upcoming tracks in the queue | Voice Channel / DJ | Prefix-only |
-| `move` | — | `.move <from> <to>` | Move a queued track to a new position | Voice Channel / DJ | Prefix-only |
-| `jump` | — | `.jump <position>` | Jump directly to a track in the queue | Voice Channel / DJ | Prefix-only |
 | `history` | `recent` | `.history` | View recently played tracks in this server | Everyone | Prefix-only |
-| `queueinfo` | `qi` | `.queueinfo` | Show queue summary metrics (track count, total duration, loop/autoplay state) | Everyone | Prefix-only |
+| `queueinfo` | `qi` | `.queueinfo` | Show the interactive queue screen | Everyone | Prefix-only |
 
 ### 💿 Playlists (2)
 
@@ -83,10 +83,11 @@
 | `support` | — | `/support` | Get the Support Server link, bot invite link, and documentation | Everyone | Slash & Prefix |
 | `terms` | — | `/terms` | View the Terms of Service for using this bot | Everyone | Slash & Prefix |
 
-### 🧩 Other (1)
+### 🧩 Other (2)
 
 | Command | Aliases | Usage | Description | Access | Type |
 |---|---|---|---|---|---|
+| `previewui` | — | `.previewui` | Preview sample Queue and Track Controls UI screens | Everyone | Prefix-only |
 | `ticket` | `tickets` | `.ticket <info\|help\|setup\|config>` | View support ticket info or manage support tickets | Everyone / Staff | Prefix-only |
 
 ## Staff & Owner Commands (Prefix-Only + Team No-Prefix)

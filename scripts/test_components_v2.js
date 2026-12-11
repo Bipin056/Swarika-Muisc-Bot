@@ -74,19 +74,19 @@ async function run() {
     mockPlayer.shuffle = true;
     const npPaused = assertValidV2(screens.createNowPlayingPayload(mockPlayer, { ...mockTrack, isHQ: false }), 'NowPlaying:paused+autoplay');
     const pausedRows = npPaused[0].components.filter(c => c.type === 1);
-    assert.strictEqual(pausedRows[0].components[1].emoji.name, '▶️', 'Pause button must toggle to play icon when paused');
+    assert(['play', '▶️'].includes(pausedRows[0].components[1].emoji.name), 'Pause button must toggle to play icon when paused');
     assert.strictEqual(pausedRows[2].components[1].style, 3, 'Shuffle button must highlight (Success=3) when active');
     assert.strictEqual(pausedRows[2].components[2].style, 3, 'Autoplay button must highlight (Success=3) when active');
     assert(!npPaused[0].components[0].content.includes('`HQ`'), 'HQ badge must be hidden when not HQ');
     console.log('  ✅ Now Playing card (3-row layout, HQ badge, pause toggle, Loop/Shuffle/Autoplay states) verified');
 
-    // 3. Queue (10 per page)
+    // 3. Queue (5 per page)
     mockPlayer.currentTrack = mockTrack;
     mockPlayer.queue = Array.from({ length: 15 }, (_, i) => ({ title: `Song ${i + 1}`, duration: 180 }));
     const q = screens.createQueuePayload(mockPlayer, 1);
-    assert.strictEqual(q.totalPages, 2, '15 tracks must paginate into 2 pages of 10');
+    assert.strictEqual(q.totalPages, 3, '15 tracks must paginate into 3 pages of 5');
     assertValidV2(q.payload, 'Queue:page1');
-    console.log('  ✅ Queue screen (10 tracks/page, Prev/Next/Close, thumbnail) verified');
+    console.log('  ✅ Queue screen (5 tracks/page, First/Prev/Page/Next/Last, Track Controls) verified');
 
     // 4. Search Results (numbered list + select menu)
     const searchPayload = screens.createSearchPayload([mockTrack, { ...mockTrack, title: 'Blinding Lights' }], 'weeknd');

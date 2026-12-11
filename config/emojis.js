@@ -14,7 +14,15 @@ const HARDCODED = Object.freeze({
     link: '<:Link:1579077104715436073>',
     loading: '<a:loading:1579073158965764247>',
     youtube: '<:YouTube:1579072824398839958>',
-    spotify: '<:spotify:1579072920314052668>'
+    spotify: '<:spotify:1579072920314052668>',
+    shuffle: '<:shuffle:1580835405673275402>',
+    loop: '<:loop:1580835381488656434>',
+    autoplay: '<:autoplay:1580834963908067328>',
+    previous: '<:pervious:1580834249135624333>',
+    skip: '<:skip:1580834154420113548>',
+    stop: '<:stop:1580834098983870495>',
+    pause: '<:pause:1580834014602862754>',
+    play: '<:play:1580833924609871873>'
 });
 
 const fallback = Object.freeze({
@@ -22,14 +30,19 @@ const fallback = Object.freeze({
     loading: '⏳',
     youtube: '▶️',
     spotify: '🟢',
+    shuffle: '🔀',
+    loop: '🔁',
+    autoplay: '♾️',
+    previous: '⏮️',
+    skip: '⏭️',
+    stop: '⏹️',
+    pause: '⏸️',
+    play: '▶️',
     default: '🎵'
 });
 
 const activeState = {
-    link: HARDCODED.link,
-    loading: HARDCODED.loading,
-    youtube: HARDCODED.youtube,
-    spotify: HARDCODED.spotify
+    ...HARDCODED
 };
 
 function parseEmojiMeta(mention) {
@@ -54,12 +67,9 @@ async function loadApplicationEmojis(client) {
     try {
         if (!client?.application?.emojis?.fetch) {
             Logger.warn('Emojis', 'client.application.emojis.fetch unavailable; using unicode fallbacks.');
-            Object.assign(activeState, {
-                link: fallback.link,
-                loading: fallback.loading,
-                youtube: fallback.youtube,
-                spotify: fallback.spotify
-            });
+            for (const key of Object.keys(HARDCODED)) {
+                activeState[key] = fallback[key];
+            }
             return { verified: [], missing: Object.keys(HARDCODED) };
         }
 
@@ -88,18 +98,15 @@ async function loadApplicationEmojis(client) {
         if (missing.length > 0) {
             Logger.warn('Emojis', `Missing application emoji ID(s): ${missing.join(', ')}. Using unicode fallbacks.`);
         } else {
-            Logger.success('Emojis', `Verified all 4 application emojis (${verified.join(', ')}).`);
+            Logger.success('Emojis', `Verified all ${verified.length} application emojis (${verified.join(', ')}).`);
         }
 
         return { verified, missing };
     } catch (err) {
         Logger.warn('Emojis', `Failed to verify application emojis: ${err?.message || err}. Using unicode fallbacks.`);
-        Object.assign(activeState, {
-            link: fallback.link,
-            loading: fallback.loading,
-            youtube: fallback.youtube,
-            spotify: fallback.spotify
-        });
+        for (const key of Object.keys(HARDCODED)) {
+            activeState[key] = fallback[key];
+        }
         return { verified: [], missing: Object.keys(HARDCODED) };
     }
 }
@@ -142,6 +149,14 @@ module.exports = {
     get loading() { return activeState.loading; },
     get youtube() { return activeState.youtube; },
     get spotify() { return activeState.spotify; },
+    get shuffle() { return activeState.shuffle; },
+    get loop() { return activeState.loop; },
+    get autoplay() { return activeState.autoplay; },
+    get previous() { return activeState.previous; },
+    get skip() { return activeState.skip; },
+    get stop() { return activeState.stop; },
+    get pause() { return activeState.pause; },
+    get play() { return activeState.play; },
     fallback,
     HARDCODED,
     asObject,

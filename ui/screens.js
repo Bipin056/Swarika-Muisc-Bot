@@ -6,6 +6,7 @@
 const {
     uiConfig,
     isValidHttpUrl,
+    clipText,
     createContainer,
     createHeader,
     createBulletList,
@@ -145,54 +146,227 @@ function createNowPlayingPayload(player, track, { disabled = false } = {}) {
     return buildV2Payload(container);
 }
 
-function createQueuePayload(player, page = 1) {
+function createQueuePayload(player, page = 1, { ownerId = '0', expired = false } = {}) {
+    const QueueService = require('../src/services/QueueService');
+    QueueService.ensureQueueUids(player);
+
     const queue = Array.isArray(player?.queue) ? player.queue : [];
-    const perPage = 10;
+    const guild = player?.guild || null;
+    const guildId = guild?.id || '0';
+    const perPage = 5;
     const totalPages = Math.max(1, Math.ceil(queue.length / perPage));
-    const currentPage = Math.max(1, Math.min(page, totalPages));
+    const currentPage = Math.max(1, Math.min(Number(page) || 1, totalPages));
     const start = (currentPage - 1) * perPage;
     const slice = queue.slice(start, start + perPage);
 
-    const lines = [];
-    if (player?.currentTrack) {
-        const curTitle = Formatters.cleanTitle(player.currentTrack.title || 'Unknown', 55);
-        const curLink = isValidHttpUrl(player.currentTrack.url) ? `**[${curTitle}](${player.currentTrack.url})**` : `**${curTitle}**`;
-        lines.push(`**Now Playing:** ${curLink}\n`);
+    const safeServer = Formatters.escapeMarkdown(guild?.name || 'Server', 60);
+    const totalCount = queue.length + (player?.currentTrack ? 1 : 0);
+    let heading = `## Queue: ${safeServer} (${totalCount} Tracks)`;
+    if (heading.length > 100) {
+        const overflow = heading.length - 100;
+        const trimmedServer = Formatters.escapeMarkdown(guild?.name || 'Server', Math.max(12, 60 - overflow - 3));
+        heading = `## Queue: ${trimmedServer} (${totalCount} Tracks)`;
     }
 
-    if (slice.length === 0) {
-        lines.push('No upcoming tracks in the queue.');
-    } else {
-        const items = slice.map((t, idx) => {
-            const num = String(start + idx + 1).padStart(2, '0');
-            const srcEmoji = getSourceEmoji(t);
-            const title = Formatters.cleanTitle(t.title || 'Unknown Title', 50);
-            const titleLink = isValidHttpUrl(t.url) ? `**[${title}](${t.url})**` : `**${title}**`;
-            const artist = String(t.artist || t.author || 'Unknown').slice(0, 30);
-            const dur = t.duration ? Formatters.formatDuration(t.duration) : '00:00';
-            return `\`${num}\` » ${srcEmoji} ${titleLink} - ${artist} \`${dur}\``;
-        });
-        lines.push(createBlockquoteList(items));
-    }
-
-    lines.push(`\n-# Page \`${currentPage}/${totalPages}\` • \`${queue.length}\` upcoming track(s)`);
-
-    const thumb = resolveThumbnail({ track: player?.currentTrack, guild: player?.guild, client: player?.guild?.client });
     const container = createContainer(uiConfig.colors.primary);
-    container.addTextDisplayComponents(createHeader(uiConfig.emojis.queue, 'Music Queue'));
-    addBody(container, lines.join('\n'), thumb);
+    container.addTextDisplayComponents(new TextDisplayBuilder().setContent(heading));
 
+    // b) Now playing
+    if (player?.currentTrack) {
+        const cur = player.currentTrack;
+        const curTitle = Formatters.escapeMarkdown(Formatters.cleanTitle(cur.title || 'Unknown Title', 65), 65);
+        const curLink = isValidHttpUrl(cur.url) ? `[${curTitle}](${cur.url})` : curTitle;
+        const curArtist = Formatters.escapeMarkdown(String(cur.artist || cur.author || 'Unknown').slice(0, 35), 35);
+        const curDur = cur.duration ? Formatters.formatDuration(cur.duration) : 'LIVE';
+        const curReq = Formatters.escapeMarkdown(QueueService.getRequesterName(cur, guild), 30);
+        container.addTextDisplayComponents(
+            new TextDisplayBuilder().setContent(`${uiConfig.emojis.play} **Now playing**\n${curLink}\n-# ${curArtist} • ${curDur} • ${curReq}`)
+        );
+    } else {
+        container.addTextDisplayComponents(
+            new TextDisplayBuilder().setContent(`${uiConfig.emojis.play} **Now playing**\n-# Nothing is playing`)
+        );
+    }
+
+    container.addSeparatorComponents(createSeparator());
+
+    // d) Track list or friendly empty state
+    if (queue.length === 0) {
+        container.addTextDisplayComponents(
+            new TextDisplayBuilder().setContent('The queue is empty.\n-# Use `/play` to add tracks to the queue.')
+        );
+        container.addSeparatorComponents(createSeparator());
+        const loopMode = player?.loop || 'off';
+        const autoplayMode = player?.autoplay ? 'on' : 'off';
+        const volumePct = Number.isFinite(Number(player?.volume)) ? Number(player.volume) : 100;
+        container.addTextDisplayComponents(
+            new TextDisplayBuilder().setContent(`**Settings**\n${uiConfig.emojis.loop} Loop: \`${loopMode}\` | ${uiConfig.emojis.autoplay} Autoplay: \`${autoplayMode}\` | ${uiConfig.emojis.volume} Volume: \`${volumePct}%\``)
+        );
+        return { payload: buildV2Payload(container), currentPage: 1, totalPages: 1 };
+    }
+
+    for (let i = 0; i < slice.length; i++) {
+        const track = slice[i];
+        const position = start + i + 1;
+        const uid = QueueService.ensureTrackUid(track);
+        const title = Formatters.escapeMarkdown(Formatters.cleanTitle(track.title || 'Unknown Title', 55), 55);
+        const titlePart = isValidHttpUrl(track.url) ? `[${title}](${track.url})` : title;
+        const artist = Formatters.escapeMarkdown(String(track.artist || track.author || 'Unknown').slice(0, 32), 32);
+        const dur = track.duration ? Formatters.formatDuration(track.duration) : 'LIVE';
+        const reqName = Formatters.escapeMarkdown(QueueService.getRequesterName(track, guild), 28);
+
+        const section = new SectionBuilder()
+            .addTextDisplayComponents(
+                new TextDisplayBuilder().setContent(clipText(`**${position}.** ${titlePart}\n-# ${artist} • ${dur} • ${reqName}`, 350))
+            )
+            .setButtonAccessory(
+                new ButtonBuilder()
+                    .setCustomId(`q:track:${guildId}:${uid}`)
+                    .setLabel('...')
+                    .setStyle(ButtonStyle.Secondary)
+                    .setDisabled(Boolean(expired))
+            );
+        container.addSectionComponents(section);
+    }
+
+    container.addSeparatorComponents(createSeparator());
+
+    // f) Settings
+    const loopMode = player?.loop || 'off';
+    const autoplayMode = player?.autoplay ? 'on' : 'off';
+    const volumePct = Number.isFinite(Number(player?.volume)) ? Number(player.volume) : 100;
+    container.addTextDisplayComponents(
+        new TextDisplayBuilder().setContent(`**Settings**\n${uiConfig.emojis.loop} Loop: \`${loopMode}\` | ${uiConfig.emojis.autoplay} Autoplay: \`${autoplayMode}\` | ${uiConfig.emojis.volume} Volume: \`${volumePct}%\``)
+    );
+
+    container.addSeparatorComponents(createSeparator());
+
+    // h) Pagination row
+    const owner = String(ownerId || '0');
     const navRow = [
-        new ButtonBuilder().setCustomId(`queue_prev_${currentPage - 1}`).setLabel('Prev').setStyle(ButtonStyle.Secondary).setDisabled(currentPage <= 1),
-        new ButtonBuilder().setCustomId(`queue_next_${currentPage + 1}`).setLabel('Next').setStyle(ButtonStyle.Secondary).setDisabled(currentPage >= totalPages),
-        new ButtonBuilder().setCustomId('queue_close').setLabel('Close').setStyle(ButtonStyle.Danger)
+        new ButtonBuilder()
+            .setCustomId(`q:page:${guildId}:first:${owner}`)
+            .setLabel('First')
+            .setStyle(ButtonStyle.Secondary)
+            .setDisabled(Boolean(expired) || currentPage <= 1),
+        new ButtonBuilder()
+            .setCustomId(`q:page:${guildId}:prev:${owner}`)
+            .setLabel('Previous')
+            .setStyle(ButtonStyle.Secondary)
+            .setDisabled(Boolean(expired) || currentPage <= 1),
+        new ButtonBuilder()
+            .setCustomId('q:page_label')
+            .setLabel(`Page ${currentPage}/${totalPages}`)
+            .setStyle(ButtonStyle.Secondary)
+            .setDisabled(true),
+        new ButtonBuilder()
+            .setCustomId(`q:page:${guildId}:next:${owner}`)
+            .setLabel('Next')
+            .setStyle(ButtonStyle.Secondary)
+            .setDisabled(Boolean(expired) || currentPage >= totalPages),
+        new ButtonBuilder()
+            .setCustomId(`q:page:${guildId}:last:${owner}`)
+            .setLabel('Last')
+            .setStyle(ButtonStyle.Secondary)
+            .setDisabled(Boolean(expired) || currentPage >= totalPages)
     ];
 
     container.addActionRowComponents(createButtonRow(navRow));
-    container.addSeparatorComponents(createSeparator());
-    container.addTextDisplayComponents(createFooter());
-
     return { payload: buildV2Payload(container), currentPage, totalPages };
+}
+
+function createTrackControlsPayload({
+    player = null,
+    track = null,
+    position = 0,
+    totalUpcoming = 0,
+    guildId = '0',
+    readOnly = false,
+    readOnlyNote = null,
+    missing = false,
+    expired = false
+} = {}) {
+    const QueueService = require('../src/services/QueueService');
+    const container = createContainer(uiConfig.colors.primary);
+    container.addTextDisplayComponents(new TextDisplayBuilder().setContent('## Track Controls'));
+
+    if (missing || !track) {
+        container.addTextDisplayComponents(new TextDisplayBuilder().setContent('This track is no longer in the queue.'));
+        container.addSeparatorComponents(createSeparator());
+        const uid = 'missing';
+        container.addActionRowComponents(createButtonRow([
+            new ButtonBuilder().setCustomId(`q:ctrl:play:${guildId}:${uid}`).setLabel('Play Now').setEmoji(uiConfig.emojis.play).setStyle(ButtonStyle.Secondary).setDisabled(true),
+            new ButtonBuilder().setCustomId(`q:ctrl:up:${guildId}:${uid}`).setEmoji('⬆️').setStyle(ButtonStyle.Secondary).setDisabled(true),
+            new ButtonBuilder().setCustomId(`q:ctrl:down:${guildId}:${uid}`).setEmoji('⬇️').setStyle(ButtonStyle.Secondary).setDisabled(true)
+        ]));
+        container.addActionRowComponents(createButtonRow([
+            new ButtonBuilder().setCustomId(`q:ctrl:top:${guildId}:${uid}`).setLabel('Move to Top').setStyle(ButtonStyle.Secondary).setDisabled(true),
+            new ButtonBuilder().setCustomId(`q:ctrl:remove:${guildId}:${uid}`).setLabel('Remove').setEmoji('🗑️').setStyle(ButtonStyle.Danger).setDisabled(true)
+        ]));
+        return buildV2Payload(container);
+    }
+
+    const uid = QueueService.ensureTrackUid(track);
+    const title = Formatters.escapeMarkdown(Formatters.cleanTitle(track.title || 'Unknown Title', 65), 65);
+    const artist = Formatters.escapeMarkdown(String(track.artist || track.author || 'Unknown').slice(0, 40), 40);
+    const titleLine = isValidHttpUrl(track.url)
+        ? `**[${title} - ${artist}](${track.url})**`
+        : `**${title} - ${artist}**`;
+    const dur = track.duration ? Formatters.formatDuration(track.duration) : 'LIVE';
+    const requesterId = QueueService.getRequesterId(track);
+    const addedBy = requesterId ? `<@${requesterId}>` : Formatters.escapeMarkdown(QueueService.getRequesterName(track, player?.guild), 32);
+
+    const lines = [
+        titleLine,
+        `Duration: \`${dur}\``,
+        `Added by: ${addedBy}`,
+        `Queue Position: ${position}`
+    ];
+    if (readOnly && readOnlyNote) {
+        lines.push(`-# ${readOnlyNote}`);
+    }
+
+    const thumb = resolveThumbnail({ track, guild: player?.guild, client: player?.guild?.client });
+    addBody(container, lines.join('\n'), thumb);
+    container.addSeparatorComponents(createSeparator());
+
+    const disableAll = Boolean(readOnly || expired);
+    const row1 = [
+        new ButtonBuilder()
+            .setCustomId(`q:ctrl:play:${guildId}:${uid}`)
+            .setLabel('Play Now')
+            .setEmoji(uiConfig.emojis.play)
+            .setStyle(ButtonStyle.Secondary)
+            .setDisabled(disableAll),
+        new ButtonBuilder()
+            .setCustomId(`q:ctrl:up:${guildId}:${uid}`)
+            .setEmoji('⬆️')
+            .setStyle(ButtonStyle.Secondary)
+            .setDisabled(disableAll || position <= 1),
+        new ButtonBuilder()
+            .setCustomId(`q:ctrl:down:${guildId}:${uid}`)
+            .setEmoji('⬇️')
+            .setStyle(ButtonStyle.Secondary)
+            .setDisabled(disableAll || position >= totalUpcoming)
+    ];
+
+    const row2 = [
+        new ButtonBuilder()
+            .setCustomId(`q:ctrl:top:${guildId}:${uid}`)
+            .setLabel('Move to Top')
+            .setStyle(ButtonStyle.Secondary)
+            .setDisabled(disableAll || position <= 1),
+        new ButtonBuilder()
+            .setCustomId(`q:ctrl:remove:${guildId}:${uid}`)
+            .setLabel('Remove')
+            .setEmoji('🗑️')
+            .setStyle(ButtonStyle.Danger)
+            .setDisabled(disableAll)
+    ];
+
+    container.addActionRowComponents(createButtonRow(row1));
+    container.addActionRowComponents(createButtonRow(row2));
+    return buildV2Payload(container);
 }
 
 function createSearchPayload(results, query, guild = null, client = null) {
@@ -629,15 +803,124 @@ function createStaffListPayload(staffList = [], page = 1, guild = null, client =
     return buildV2Payload(container);
 }
 
+const PERM_LABELS = {
+    PREMIUM_GRANT: { label: 'Premium Grant', desc: 'Grant server/user premium' },
+    PREMIUM_REVOKE: { label: 'Premium Revoke', desc: 'Revoke server/user premium' },
+    PREMIUM_EXTEND: { label: 'Premium Extend', desc: 'Extend active premium duration' },
+    PREMIUM_VIEW: { label: 'Premium View', desc: 'Inspect premium records' },
+    NOPREFIX_GRANT: { label: 'No-Prefix Grant', desc: 'Grant guild/global no-prefix access' },
+    NOPREFIX_REVOKE: { label: 'No-Prefix Revoke', desc: 'Revoke guild/global no-prefix access' },
+    NOPREFIX_VIEW: { label: 'No-Prefix View', desc: 'View no-prefix grants' },
+    '247_MANAGE': { label: '24/7 Manage', desc: 'Manage 24/7 voice mode' },
+    CUSTOMER_VIEW: { label: 'Customer View', desc: 'Inspect customer info & orders' },
+    TICKET_MANAGE: { label: 'Ticket Manage', desc: 'Manage support tickets' },
+    REFUND_MANAGE: { label: 'Refund Manage', desc: 'Process refund requests' },
+    PROMO_MANAGE: { label: 'Promo Manage', desc: 'Create & manage promo codes' }
+};
+
+function createStaffPermissionsPayload({ targetId, targetTag = null, avatarUrl = null, permissions = [], allPermissions = [], preset = 'helper', guild = null, client = null } = {}) {
+    const thumb = (avatarUrl && isValidHttpUrl(avatarUrl)) ? avatarUrl : resolveThumbnail({ guild, client });
+    const container = createContainer(uiConfig.colors.primary);
+    container.addTextDisplayComponents(createHeader('🛡️', 'Staff Permissions Manager'));
+
+    const permsDisplay = permissions.length > 0
+        ? permissions.map(p => `\`${p}\``).join(', ')
+        : '*None assigned yet*';
+
+    const body = [
+        `Added <@${targetId}>${targetTag ? ` (${Formatters.escapeMarkdown(targetTag, 32)})` : ''} to Staff with preset \`${preset}\`.`,
+        `**User ID:** \`${targetId}\``,
+        `**Granted Permissions (${permissions.length}/${allPermissions.length}):**`,
+        permsDisplay
+    ].join('\n');
+
+    addBody(container, body, thumb);
+
+    if (allPermissions.length > 0) {
+        const select = new StringSelectMenuBuilder()
+            .setCustomId(`staff_perm_select:${targetId}`)
+            .setPlaceholder('Select permissions to grant (multi-select)...')
+            .setMinValues(0)
+            .setMaxValues(allPermissions.length)
+            .addOptions(allPermissions.map(perm => {
+                const meta = PERM_LABELS[perm] || { label: perm, desc: `Grant ${perm}` };
+                return {
+                    label: meta.label,
+                    value: perm,
+                    description: meta.desc,
+                    default: permissions.includes(perm)
+                };
+            }));
+        container.addActionRowComponents(createButtonRow([select]));
+    }
+
+    container.addActionRowComponents(createButtonRow([
+        new ButtonBuilder()
+            .setCustomId(`staff_perm_all:${targetId}`)
+            .setLabel('Grant All Permissions')
+            .setEmoji('✅')
+            .setStyle(ButtonStyle.Success),
+        new ButtonBuilder()
+            .setCustomId(`staff_perm_clear:${targetId}`)
+            .setLabel('Clear All')
+            .setEmoji('🗑️')
+            .setStyle(ButtonStyle.Danger)
+    ]));
+
+    container.addSeparatorComponents(createSeparator());
+    container.addTextDisplayComponents(createFooter('Owner Staff Controls'));
+    return buildV2Payload(container);
+}
+
+function createOwnerHelpPayload({ prefix = '.', guild = null, client = null } = {}) {
+    const thumb = resolveThumbnail({ guild, client });
+    const container = createContainer(uiConfig.colors.primary);
+    container.addTextDisplayComponents(createHeader('👑', 'Owner Command Centre'));
+
+    const sections = [
+        `**🛡️ Staff & Permissions**`,
+        createBulletList([
+            `\`${prefix}staff add @user [helper|moderator|manager]\` — Add staff & open permission menu`,
+            `\`${prefix}staff perm @user\` — Open permission dropdown for a staff member`,
+            `\`${prefix}staff perm add/remove @user <PERM>\` — Grant or revoke a permission`,
+            `\`${prefix}staff preset @user <helper|moderator|manager>\` — Set staff preset`,
+            `\`${prefix}staff remove @user\` / \`${prefix}staff list\` — Remove or list staff`,
+            `\`${prefix}owner staff info @user\` / \`${prefix}owner staff list\` — Detailed staff profiles`
+        ]),
+        `**🤖 Bot Control & Diagnostics**`,
+        createBulletList([
+            `\`${prefix}owner ping\` / \`${prefix}owner stats\` — Latency & global bot stats`,
+            `\`${prefix}owner maintenance <on|off>\` — Toggle maintenance mode`,
+            `\`${prefix}owner sync\` — Re-sync slash commands`,
+            `\`${prefix}owner reload [module]\` — Hot-reload modules`,
+            `\`${prefix}owner restart\` / \`${prefix}owner shutdown\` — Restart or stop the bot`
+        ]),
+        `**🌐 Server Management & Help**`,
+        createBulletList([
+            `\`${prefix}owner guilds\` — List all joined servers`,
+            `\`${prefix}owner leave <guildId>\` — Leave a server`,
+            `\`${prefix}shelp\` — Open full Staff & Owner interactive help panel`
+        ])
+    ].join('\n\n');
+
+    addBody(container, sections, thumb);
+    container.addSeparatorComponents(createSeparator());
+    container.addTextDisplayComponents(createFooter('Restricted to Bot Owners'));
+    return buildV2Payload(container);
+}
+
 module.exports = {
     HELP_MODULES,
     getDynamicStaffModules,
     findHelpCommand,
     createNowPlayingPayload,
     createQueuePayload,
+    createTrackControlsPayload,
     createSearchPayload,
     createHelpPayload,
     createStaffHelpPayload,
     createStaffListPayload,
+    createStaffPermissionsPayload,
+    createOwnerHelpPayload,
     createFilterMenuPayload
 };

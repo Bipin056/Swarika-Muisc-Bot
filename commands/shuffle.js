@@ -1,5 +1,6 @@
 const { SlashCommandBuilder } = require('discord.js');
 const CommandGuards = require('../src/utils/CommandGuards');
+const QueueService = require('../src/services/QueueService');
 const ui = require('../ui/components');
 
 module.exports = {
@@ -12,21 +13,21 @@ module.exports = {
             const { ok, player } = await CommandGuards.requirePlayerControl(interaction, client);
             if (!ok) return;
 
-            if (!player.queue || player.queue.length < 2) {
+            const res = QueueService.shuffleQueue(player);
+            if (!res.ok) {
                 return await interaction.reply(ui.createStatusContainerPayload({
                     state: 'warning',
                     title: 'Not Enough Tracks',
-                    message: 'Need at least 2 queued tracks to shuffle.',
+                    message: res.message,
                     ephemeral: true
                 }));
             }
 
-            player.shuffleQueue();
             await interaction.reply(ui.createStatusContainerPayload({
                 state: 'success',
-                emoji: '🔀',
+                emoji: ui.uiConfig.emojis.shuffle,
                 title: 'Queue Shuffled',
-                message: `Shuffled **${player.queue.length}** queued tracks.`
+                message: `Shuffled **${res.count}** queued tracks.`
             }));
         } catch (error) {
             console.error('[Command:Shuffle] Error:', error);

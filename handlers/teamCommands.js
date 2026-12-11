@@ -186,11 +186,23 @@ const TEAM_COMMANDS = [
                 }
                 const presetArg = (tokens[2] || 'helper').toLowerCase();
                 const res = access.addStaff(target.id, member.id, presetArg);
-                return message.reply(ui.createStatusContainerPayload({
-                    state: res.ok ? 'success' : 'warning',
-                    emoji: '🛡️',
-                    title: res.ok ? 'Staff Added' : 'Cannot Add Staff',
-                    message: res.ok ? `Added <@${target.id}> (\`${target.id}\`) as Staff with preset \`${res.preset}\`.` : res.message
+                if (!res.ok) {
+                    return message.reply(ui.createStatusContainerPayload({ state: 'warning', emoji: '🛡️', title: 'Cannot Add Staff', message: res.message }));
+                }
+                const AuthorizationManager = require('../src/AuthorizationManager');
+                const screens = require('../ui/screens');
+                if (!AuthorizationManager.isBotOwner(target.id, client)) {
+                    AuthorizationManager.addStaff(target.id, null, member.id);
+                }
+                return message.reply(screens.createStaffPermissionsPayload({
+                    targetId: target.id,
+                    targetTag: target.username || target.tag || null,
+                    avatarUrl: target.displayAvatarURL?.({ size: 128 }) || null,
+                    permissions: AuthorizationManager.getEffectivePermissions(target.id),
+                    allPermissions: AuthorizationManager.permissionsList || [],
+                    preset: res.preset || presetArg,
+                    guild: message.guild,
+                    client
                 }));
             }
 
@@ -206,11 +218,84 @@ const TEAM_COMMANDS = [
                     return message.reply(ui.createStatusContainerPayload({ state: 'error', title: 'Invalid User', message: 'Provide a valid Discord user mention or ID.' }));
                 }
                 const res = access.removeStaff(id, member.id);
+                if (res.ok) {
+                    const AuthorizationManager = require('../src/AuthorizationManager');
+                    if (!AuthorizationManager.isBotOwner(id, client)) {
+                        AuthorizationManager.removeStaff(id, member.id);
+                    }
+                }
                 return message.reply(ui.createStatusContainerPayload({
                     state: res.ok ? 'success' : 'warning',
                     emoji: '🛡️',
                     title: res.ok ? 'Staff Removed' : 'Cannot Remove Staff',
                     message: res.ok ? `Removed <@${id}> (\`${id}\`) from Staff.` : res.message
+                }));
+            }
+
+            if (sub === 'preset') {
+                if (!access.isOwner(member.id)) {
+                    return message.reply(ui.createStatusContainerPayload({ state: 'error', title: 'No Permission', message: 'Only **Bot Owners** can change staff presets.' }));
+                }
+                const id = cleanId(tokens[1] || '');
+                const presetArg = (tokens[2] || '').toLowerCase();
+                if (!isValidSnowflake(id) || !presetArg) {
+                    return message.reply(ui.createStatusContainerPayload({ state: 'warning', title: 'Usage', message: 'Usage: `.staff preset <@user|ID> <helper|moderator|manager>`' }));
+                }
+                const res = access.setPreset(id, presetArg, member.id);
+                return message.reply(ui.createStatusContainerPayload({
+                    state: res.ok ? 'success' : 'warning',
+                    emoji: '🛡️',
+                    title: res.ok ? 'Staff Preset Updated' : 'Cannot Update Preset',
+                    message: res.ok ? `Updated <@${id}> preset to \`${presetArg}\`.` : res.message
+                }));
+            }
+
+            if (sub === 'perm' || sub === 'perms' || sub === 'permission') {
+                if (!access.isOwner(member.id)) {
+                    return message.reply(ui.createStatusContainerPayload({ state: 'error', title: 'No Permission', message: 'Only **Bot Owners** can manage staff permissions.' }));
+                }
+                const AuthorizationManager = require('../src/AuthorizationManager');
+                const screens = require('../ui/screens');
+                const firstArg = tokens[1]?.toLowerCase();
+                if (firstArg && !['add', 'remove', 'rm'].includes(firstArg)) {
+                    const id = cleanId(tokens[1]);
+                    if (!isValidSnowflake(id)) {
+                        return message.reply(ui.createStatusContainerPayload({ state: 'error', title: 'Invalid User', message: 'Usage: `.staff perm <@user|ID>` or `.staff perm <add|remove> <@user|ID> <PERMISSION>`' }));
+                    }
+                    if (!access.isTeam(id)) access.addStaff(id, member.id, 'helper');
+                    if (!AuthorizationManager.isBotOwner(id, client) && !AuthorizationManager.getStaffInfo(id)) {
+                        AuthorizationManager.addStaff(id, null, member.id);
+                    }
+                    const targetUser = await resolveUserSafely(client, id);
+                    const rec = access.getStaffPermissions(id);
+                    return message.reply(screens.createStaffPermissionsPayload({
+                        targetId: id,
+                        targetTag: targetUser?.username || targetUser?.tag || null,
+                        avatarUrl: targetUser?.displayAvatarURL?.({ size: 128 }) || null,
+                        permissions: AuthorizationManager.getEffectivePermissions(id),
+                        allPermissions: AuthorizationManager.permissionsList || [],
+                        preset: rec?.preset || 'helper',
+                        guild: message.guild,
+                        client
+                    }));
+                }
+
+                const permAction = firstArg;
+                const id = cleanId(tokens[2] || '');
+                const perm = tokens[3]?.toUpperCase();
+                if (!permAction || !isValidSnowflake(id) || !perm || !['add', 'remove', 'rm'].includes(permAction)) {
+                    return message.reply(ui.createStatusContainerPayload({ state: 'warning', title: 'Usage', message: 'Usage: `.staff perm <@user|ID>` or `.staff perm <add|remove> <@user|ID> <PERMISSION>`' }));
+                }
+                const res = permAction === 'add'
+                    ? AuthorizationManager.grantPermission(id, perm, member.id)
+                    : AuthorizationManager.revokePermission(id, perm, member.id);
+                return message.reply(ui.createStatusContainerPayload({
+                    state: res.success ? 'success' : 'warning',
+                    emoji: '🛡️',
+                    title: res.success ? (permAction === 'add' ? 'Permission Granted' : 'Permission Revoked') : 'Permission Error',
+                    message: res.success
+                        ? `${permAction === 'add' ? 'Granted' : 'Revoked'} \`${perm}\` ${permAction === 'add' ? 'to' : 'from'} <@${id}>.\n**Current:** ${(res.permissions || []).map(p => `\`${p}\``).join(', ') || 'None'}`
+                        : (res.error || 'Failed to update permission.')
                 }));
             }
 
@@ -960,8 +1045,14 @@ const TEAM_COMMANDS = [
                 return message.reply(ui.createStatusContainerPayload({ state: 'error', title: 'No Permission', message: 'This command is restricted to **Bot Owners**.' }));
             }
             const sub = (rawArgs || '').trim().split(/\s+/)[0]?.toLowerCase();
-            if (!sub || !['shutdown', 'restart', 'backup'].includes(sub)) {
-                return message.reply(ui.createStatusContainerPayload({ state: 'warning', title: 'Owner Usage', message: 'Usage: `.owner <shutdown|restart|backup>`' }));
+            if (!sub || sub === 'help') {
+                const screens = require('../ui/screens');
+                const GuildSettingsManager = require('../src/GuildSettingsManager');
+                const prefix = GuildSettingsManager.getPrefix(message.guild?.id) || '.';
+                return message.reply(screens.createOwnerHelpPayload({ prefix, guild: message.guild, client }));
+            }
+            if (!['shutdown', 'restart', 'backup'].includes(sub)) {
+                return message.reply(ui.createStatusContainerPayload({ state: 'warning', title: 'Owner Usage', message: 'Usage: `.owner <help|shutdown|restart|backup>`' }));
             }
 
             if (sub === 'backup') {

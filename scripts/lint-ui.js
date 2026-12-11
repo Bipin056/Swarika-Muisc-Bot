@@ -58,7 +58,7 @@ for (const sub of SCAN_DIRS) {
                     .replace(/<(?:a)?:[A-Za-z0-9_]+:\d{15,}>/g, '')
                     .replace(/<t:\d+(?::[A-Za-z])?>/g, '')
                     .replace(/https?:\/\/\S+/g, '')
-                    .replace(/\b(np_action|staffpanel|team_confirm|team_cancel|team_page|tkt_action|spotify|search|mirror):[a-z0-9_:${}]+/gi, '')
+                    .replace(/\b(np_action|staffpanel|team_confirm|team_cancel|team_page|tkt_action|spotify|search|mirror|q):[a-z0-9_:${}]+/gi, '')
                     .replace(/\$\{[^}]+\}:playlist:\$\{[^}]+\}/gi, '');
                 const m = /:([A-Za-z][A-Za-z0-9_]{2,}):/.exec(cleaned);
                 if (m) {

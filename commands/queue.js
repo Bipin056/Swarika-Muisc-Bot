@@ -1,7 +1,7 @@
 const { SlashCommandBuilder } = require('discord.js');
 const screens = require('../ui/screens');
-const ui = require('../ui/components');
 const CommandGuards = require('../src/utils/CommandGuards');
+const QueueService = require('../src/services/QueueService');
 
 module.exports = {
     data: new SlashCommandBuilder()
@@ -21,20 +21,20 @@ module.exports = {
                 return await CommandGuards.replyError(interaction, 'Server Only', 'This command can only be used in a server.');
             }
 
-            const player = client.players?.get(guild.id);
-            if (!player || (!player.currentTrack && (!player.queue || player.queue.length === 0))) {
-                return await interaction.reply(ui.createStatusContainerPayload({
-                    state: 'info',
-                    emoji: ui.uiConfig.emojis.queue,
-                    title: 'Queue Empty',
-                    message: 'There are no tracks in the queue.',
-                    ephemeral: true
-                }));
-            }
-
+            const player = client.players?.get(guild.id) || { guild, queue: [] };
             const page = interaction.options.getInteger('page') || 1;
-            const { payload } = screens.createQueuePayload(player, page);
-            await interaction.reply(payload);
+            const { payload, currentPage } = screens.createQueuePayload(player, page, { ownerId: interaction.user.id });
+            const replyRes = await interaction.reply({ ...payload, withResponse: true });
+            const msgObj = replyRes?.resource?.message || replyRes;
+            if (msgObj?.id && client.players?.get(guild.id)) {
+                QueueService.registerOpenQueueMessage({
+                    guildId: guild.id,
+                    message: msgObj,
+                    client,
+                    ownerId: interaction.user.id,
+                    page: currentPage
+                });
+            }
         } catch (error) {
             console.error('[Command:Queue] Error:', error);
             await CommandGuards.replyError(interaction, 'Queue Error', 'Could not display the music queue.');

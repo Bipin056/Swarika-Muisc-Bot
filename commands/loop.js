@@ -32,7 +32,7 @@ module.exports = {
 
             await interaction.reply(ui.createStatusContainerPayload({
                 state: 'success',
-                emoji: '🔁',
+                emoji: ui.uiConfig.emojis.loop,
                 title: 'Loop Updated',
                 message: `Loop mode set to **${mode.toUpperCase()}**.`
             }));
