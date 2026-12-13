@@ -15,6 +15,7 @@
 
 const express = require('express');
 const cookieParser = require('cookie-parser');
+const fs = require('fs');
 const path = require('path');
 const chalk = require('chalk');
 const axios = require('axios');
@@ -47,7 +48,11 @@ class WebServer {
         this.port = process.env.PORT || process.env.WEB_PORT || 3000;
         this.discordClient = null;
         this.server = null;
-        this.sseConnectionsByUser = new Map(); // userId -> Set<res>
+        this.isShuttingDown = false;
+        this.maxSsePerUser = 3;
+        this.maxSseConnections = 100;
+        this.sseConnections = new Set(); // Set<{ res, userId, guildId, cleanup }>
+        this.sseConnectionsByUser = new Map(); // userId -> Set<connRecord>
         this.liveMemberCache = new Map(); // `${guildId}:${userId}` -> { canManage, fetchedAt }
 
         this.setupMiddleware();
@@ -58,7 +63,8 @@ class WebServer {
         this.discordClient = client;
         paymentManager.setDiscordClient(client);
         // Immediately invalidate cached guild permission checks on role/member/guild updates
-        if (client && typeof client.on === 'function') {
+        if (client && typeof client.on === 'function' && this._boundClient !== client) {
+            this._boundClient = client;
             const invalidate = (guildId, userId) => {
                 if (guildId && userId) this.liveMemberCache.delete(`${guildId}:${userId}`);
                 else if (guildId) {
@@ -70,6 +76,9 @@ class WebServer {
             client.on('guildMemberUpdate', (_oldM, newM) => invalidate(newM?.guild?.id, newM?.id));
             client.on('guildMemberRemove', (m) => invalidate(m?.guild?.id, m?.id));
             client.on('guildUpdate', (_oldG, newG) => invalidate(newG?.id));
+            client.on('guildRoleCreate', (role) => invalidate(role?.guild?.id));
+            client.on('guildRoleUpdate', (oldRole, newRole) => invalidate(newRole?.guild?.id || oldRole?.guild?.id));
+            client.on('guildRoleDelete', (role) => invalidate(role?.guild?.id));
         }
     }
 
@@ -141,14 +150,20 @@ class WebServer {
         return { allowed: true, status: 200, reason: 'oauth_guild' };
     }
 
+    static normalizeLoopMode(player) {
+        if (!player) return 'off';
+        if (player.loopMode && ['off', 'track', 'queue'].includes(player.loopMode)) return player.loopMode;
+        if (player.loop === 'track' || player.loop === 'queue') return player.loop;
+        return 'off';
+    }
+
     static buildPlayerSnapshot(player, settings) {
         if (!player) return null;
-        const loopMode = player.loopMode || (player.loop === false ? 'off' : (player.loop || 'off'));
         return {
             isPlaying: Boolean(player.isPlaying),
             isPaused: Boolean(player.isPaused),
             volume: player.volume ?? settings?.defaultVolume ?? 100,
-            loopMode,
+            loopMode: WebServer.normalizeLoopMode(player),
             autoplay: Boolean(player.autoplay),
             currentTrack: player.currentTrack ? {
                 title: player.currentTrack.title,
@@ -166,6 +181,11 @@ class WebServer {
                 }))
                 : []
         };
+    }
+
+    shouldServeSpa() {
+        if (process.env.USE_LEGACY_WEB === 'true') return false;
+        return fs.existsSync(path.join(__dirname, 'dist', 'index.html'));
     }
 
     setupMiddleware() {
@@ -218,7 +238,11 @@ class WebServer {
             next();
         });
 
-        // Serve Static Files
+        // Serve Vite SPA assets when built and USE_LEGACY_WEB is not enabled
+        const spaStatic = express.static(path.join(__dirname, 'dist'), { index: false });
+        this.app.use((req, res, next) => (this.shouldServeSpa() ? spaStatic(req, res, next) : next()));
+
+        // Serve Static Files (preserves /img/* and legacy assets)
         this.app.use(express.static(path.join(__dirname, 'public')));
     }
 
@@ -239,24 +263,35 @@ class WebServer {
 
     setupRoutes() {
         const viewsDir = path.join(__dirname, 'views');
+        const distIndex = path.join(__dirname, 'dist', 'index.html');
+        const servePage = (legacyFile) => (req, res) => {
+            if (this.shouldServeSpa()) {
+                return res.sendFile(distIndex);
+            }
+            return res.sendFile(path.join(viewsDir, legacyFile));
+        };
 
         // =====================================================================
-        // HTML Pages
+        // HTML Pages (SPA when web/dist exists; instant fallback via USE_LEGACY_WEB=true)
         // =====================================================================
-        this.app.get('/', (req, res) => res.sendFile(path.join(viewsDir, 'index.html')));
-        this.app.get('/features', (req, res) => res.sendFile(path.join(viewsDir, 'features.html')));
-        this.app.get('/commands', (req, res) => res.sendFile(path.join(viewsDir, 'commands.html')));
-        this.app.get('/team', (req, res) => res.sendFile(path.join(viewsDir, 'team.html')));
-        this.app.get('/premium', (req, res) => res.redirect('/'));
-        this.app.get('/docs', (req, res) => res.sendFile(path.join(viewsDir, 'docs.html')));
-        this.app.get('/status', (req, res) => res.sendFile(path.join(viewsDir, 'status.html')));
-        this.app.get('/dashboard', (req, res) => res.sendFile(path.join(viewsDir, 'dashboard.html')));
-        this.app.get('/owner', (req, res) => res.sendFile(path.join(viewsDir, 'owner.html')));
-        this.app.get('/privacy', (req, res) => res.sendFile(path.join(viewsDir, 'privacy.html')));
-        this.app.get('/terms', (req, res) => res.sendFile(path.join(viewsDir, 'terms.html')));
+        this.app.get('/', servePage('index.html'));
+        this.app.get('/features', servePage('features.html'));
+        this.app.get('/commands', servePage('commands.html'));
+        this.app.get('/team', servePage('team.html'));
+        this.app.get('/premium', (req, res) => (this.shouldServeSpa() ? res.sendFile(distIndex) : res.redirect('/')));
+        this.app.get('/docs', servePage('docs.html'));
+        this.app.get('/status', servePage('status.html'));
+        this.app.get('/dashboard', servePage('dashboard.html'));
+        this.app.get('/staff', servePage('dashboard.html'));
+        this.app.get('/owner', servePage('owner.html'));
+        this.app.get('/login', (req, res) => (this.shouldServeSpa() ? res.sendFile(distIndex) : res.redirect('/auth/discord')));
+        this.app.get('/privacy', servePage('privacy.html'));
+        this.app.get('/terms', servePage('terms.html'));
 
         // Short redirect routes
-        this.app.get('/support', (req, res) => res.redirect('https://discord.gg/HmF4ysfae4'));
+        this.app.get('/support', (req, res) => (
+            this.shouldServeSpa() ? res.sendFile(distIndex) : res.redirect('https://discord.gg/HmF4ysfae4')
+        ));
         this.app.get('/invite', (req, res) => {
             const clientId = process.env.CLIENT_ID || config.discord?.clientId || 'YOUR_CLIENT_ID';
             res.redirect(`https://discord.com/oauth2/authorize?client_id=${clientId}&permissions=8&scope=bot%20applications.commands`);
@@ -286,7 +321,8 @@ class WebServer {
             const expectedState = req.cookies?.oauth_state;
             res.clearCookie('oauth_state');
 
-            if (!code) return res.redirect('/?error=missing_code');
+            const oauthErrorRedirect = (errCode) => (this.shouldServeSpa() ? `/login?error=${errCode}` : `/?error=${errCode}`);
+            if (!code) return res.redirect(oauthErrorRedirect('missing_code'));
             if (!expectedState || !state || expectedState !== state) {
                 console.warn(chalk.yellow('[OAuth] State mismatch during authentication callback.'));
                 return res.status(403).send('Invalid OAuth State');
@@ -301,7 +337,7 @@ class WebServer {
                 // Require configured Discord OAuth2 client secret
                 if (!clientSecret) {
                     console.error(chalk.red('[OAuth] CLIENT_SECRET / DISCORD_CLIENT_SECRET is not configured.'));
-                    return res.redirect('/?error=oauth_not_configured');
+                    return res.redirect(oauthErrorRedirect('oauth_not_configured'));
                 }
 
                 const tokenRes = await axios.post('https://discord.com/api/v10/oauth2/token', new URLSearchParams({
@@ -349,7 +385,7 @@ class WebServer {
                 res.redirect('/dashboard');
             } catch (err) {
                 console.error(chalk.red('[OAuth] Callback error:'), err.response?.data || err.message);
-                res.redirect('/?error=oauth_failed');
+                res.redirect(oauthErrorRedirect('oauth_failed'));
             }
         });
 
@@ -659,6 +695,9 @@ class WebServer {
 
         // Live Playback SSE Stream (Server-Sent Events)
         this.app.get('/api/guilds/:guildId/stream', this.authMiddleware, async (req, res) => {
+            if (this.isShuttingDown) {
+                return res.status(503).json({ error: 'Server is shutting down.' });
+            }
             const { guildId } = req.params;
             const authz = await this.canManageGuild(req.user, guildId, { forceFresh: true });
             if (!authz.allowed) {
@@ -667,12 +706,11 @@ class WebServer {
 
             const userId = String(req.user.id);
             let userStreams = this.sseConnectionsByUser.get(userId);
-            if (!userStreams) {
-                userStreams = new Set();
-                this.sseConnectionsByUser.set(userId, userStreams);
+            if (userStreams && userStreams.size >= this.maxSsePerUser) {
+                return res.status(429).json({ error: `Too many active playback streams (max ${this.maxSsePerUser} per user).` });
             }
-            if (userStreams.size >= 3) {
-                return res.status(429).json({ error: 'Too many active playback streams (max 3 per user).' });
+            if (this.sseConnections.size >= this.maxSseConnections) {
+                return res.status(429).json({ error: 'Server SSE stream capacity reached. Please retry shortly.' });
             }
 
             res.setHeader('Content-Type', 'text/event-stream');
@@ -681,7 +719,10 @@ class WebServer {
             res.setHeader('X-Accel-Buffering', 'no');
             if (typeof res.flushHeaders === 'function') res.flushHeaders();
 
-            userStreams.add(res);
+            if (!userStreams) {
+                userStreams = new Set();
+                this.sseConnectionsByUser.set(userId, userStreams);
+            }
 
             const readSnapshot = () => {
                 const settings = guildSettingsManager.getSettings(guildId);
@@ -709,14 +750,37 @@ class WebServer {
             }, 25000);
             if (heartbeatTimer.unref) heartbeatTimer.unref();
 
-            req.on('close', () => {
+            let cleaned = false;
+            const connRecord = { res, userId, guildId, diffTimer, heartbeatTimer, cleanup: null };
+            const cleanup = (endResponse = false) => {
+                if (cleaned) return;
+                cleaned = true;
                 clearInterval(diffTimer);
                 clearInterval(heartbeatTimer);
-                userStreams.delete(res);
-                if (userStreams.size === 0) {
-                    this.sseConnectionsByUser.delete(userId);
+                this.sseConnections.delete(connRecord);
+                const streams = this.sseConnectionsByUser.get(userId);
+                if (streams) {
+                    streams.delete(connRecord);
+                    if (streams.size === 0) {
+                        this.sseConnectionsByUser.delete(userId);
+                    }
                 }
+                if (endResponse && !res.writableEnded) {
+                    try { res.end(); } catch (_) {}
+                }
+            };
+            connRecord.cleanup = cleanup;
+
+            this.sseConnections.add(connRecord);
+            userStreams.add(connRecord);
+
+            req.on('aborted', () => cleanup(true));
+            req.on('close', () => {
+                // Only tear down on incomplete request closure; normal GET completion must keep SSE open
+                if (!req.complete) cleanup(true);
             });
+            res.on('close', () => cleanup(false));
+            res.on('error', () => cleanup(false));
         });
 
         // Update Guild Music Settings
@@ -887,7 +951,7 @@ class WebServer {
                     isPlaying: Boolean(player.isPlaying),
                     isPaused: Boolean(player.isPaused),
                     volume: player.volume,
-                    loopMode: player.loopMode || 'off',
+                    loopMode: WebServer.normalizeLoopMode(player),
                     autoplay: Boolean(player.autoplay)
                 });
             } catch (err) {
@@ -1467,10 +1531,21 @@ class WebServer {
             botState.recordAudit('ANNOUNCE', req.user.id, `Sent to ${sent}/${guilds.length} servers`);
             res.json({ ok: true, sent, total: guilds.length });
         });
+
+        // Express 5 SPA fallback (after all /api, /auth, /health, /invite, /checkout routes)
+        this.app.use((req, res, next) => {
+            if (req.method !== 'GET' || !this.shouldServeSpa()) return next();
+            const blockedPrefixes = ['/api/', '/auth/', '/health', '/invite', '/checkout', '/payment', '/billing', '/img/'];
+            if (req.path === '/api' || req.path === '/auth' || blockedPrefixes.some(p => req.path.startsWith(p))) {
+                return next();
+            }
+            return res.sendFile(distIndex);
+        });
     }
 
     start(customPort = null) {
-        if (customPort) this.port = customPort;
+        if (customPort !== null) this.port = customPort;
+        this.isShuttingDown = false;
         return new Promise((resolve, reject) => {
             this.server = this.app.listen(this.port, () => {
                 console.log(chalk.bold.magenta(`[WebServer] Swarika Platform listening on http://localhost:${this.port}`));
@@ -1483,9 +1558,23 @@ class WebServer {
     }
 
     stop() {
-        if (this.server) {
-            this.server.close();
+        this.isShuttingDown = true;
+        for (const conn of Array.from(this.sseConnections)) {
+            conn.cleanup(true);
         }
+        this.sseConnections.clear();
+        this.sseConnectionsByUser.clear();
+
+        const srv = this.server;
+        this.server = null;
+        if (!srv) return Promise.resolve();
+
+        return new Promise((resolve) => {
+            srv.close(() => resolve());
+            if (typeof srv.closeAllConnections === 'function') {
+                srv.closeAllConnections();
+            }
+        });
     }
 }
 

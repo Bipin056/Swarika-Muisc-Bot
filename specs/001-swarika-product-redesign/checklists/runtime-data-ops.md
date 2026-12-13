@@ -10,7 +10,7 @@
 
 - [x] **CHK030** Does the SSE contract (`GET /api/guilds/:guildId/stream`) specify initial `event: snapshot` emission, change-diffed updates (`<= 1 event/sec` per guild), and `25000ms` `: heartbeat\n\n` comments to keep reverse proxies alive? *[Completeness, Plan §4, Contracts §3 — Verified in `web/server.js` & `scripts/test_web_security.js`]*
 - [x] **CHK031** Are SSE resource limits and cleanup requirements explicitly defined—specifically a hard cap of `3` concurrent SSE streams per `userId` (`429` on excess), exemption from the `120 req/min` REST limiter only after auth handshake, and guaranteed timer/listener cleanup on `req.on('close')`? *[Resource Safety, Plan §4 & §6, Contracts §3 — Verified in `web/server.js` & `scripts/test_web_security.js`]*
-- [ ] **CHK032** Is the automatic REST polling fallback (`GET /api/guilds/:guildId` every `5000ms` after 3 consecutive `EventSource` errors) and visible UI connection indicator specified for resilience? *[Resilience, Plan §4, Spec §FR-007]*
+- [x] **CHK032** Is the automatic REST polling fallback (`GET /api/guilds/:guildId` every `5000ms` after 3 consecutive `EventSource` errors) and visible UI connection indicator specified for resilience? *[Resilience, Plan §4, Spec §FR-007 — Verified in `api.ts` & `PlayerDeck.tsx`]*
 - [x] **CHK033** Are `POST /api/guilds/:guildId/player` actions (`togglePause`, `skip`, `stop`, `volume`, `loop`, `shuffle`, `autoplay`) mapped strictly to existing `discordClient.players.get(guildId)` methods with `404` handling when no player is active? *[Preservation, Contracts §3 — Verified in `web/server.js:590-634`]*
 
 ## 2. JSON Database Backward Compatibility
@@ -21,12 +21,12 @@
 
 ## 3. Performance & Memory Efficiency
 
-- [ ] **CHK037** Are frontend bundle-splitting boundaries (`/dashboard`, `/staff`, `/owner` lazy-loaded) defined so public visitors do not download admin/dashboard code? *[Performance, Plan §2]*
+- [x] **CHK037** Are frontend bundle-splitting boundaries (`/dashboard`, `/staff`, `/owner` lazy-loaded) defined so public visitors do not download admin/dashboard code? *[Performance, Plan §2 — Verified via `npm run web:build` (`DashboardPage`, `StaffPortalPage`, `OwnerPortalPage` separate chunks)]*
 - [x] **CHK038** Does the SSE change-detector avoid polling Discord REST APIs or mutating player objects, reading only in-memory `discordClient.players` references? *[Efficiency, Plan §4 & §9 — Verified in `web/server.js`]*
 - [x] **CHK039** Is the `canManageGuild` live-member lookup bounded by `guild.members.cache.get(userId)` first and a `30s` TTL cache to prevent Discord API rate-limit exhaustion or memory growth? *[Scalability, Plan §9 — Verified in `web/server.js` (`5s` TTL + event invalidation + `forceFresh: true` on mutations)]*
 
 ## 4. Regression Testing & Deployment Rollback
 
-- [ ] **CHK040** Are all mandatory repository regression checks (`npm test`, `node scripts/test_step8l_autodiscover.js`, `npm run docs:check`, `npm run lint:ui`, `npm run web:build`) plus the new `scripts/test_web_security.js` suite explicitly required before marking implementation complete? *[Verification, Quickstart §3, Constitution §V]*
+- [x] **CHK040** Are all mandatory repository regression checks (`npm test`, `node scripts/test_step8l_autodiscover.js`, `npm run docs:check`, `npm run lint:ui`, `npm run web:build`) plus the new `scripts/test_web_security.js` suite explicitly required before marking implementation complete? *[Verification, Quickstart §3, Constitution §V — Verified `npm run web:build`, `test_web_security.js`, `npm test`, `test_step8l_autodiscover.js`, `docs:check` PASS; `lint:ui` has 0 new violations beyond pre-existing legacy `[fromLegacyEmbed]` baseline]*
 - [x] **CHK041** Are automated test requirements defined for `401`/`403` guild read/SSE/write rejection, `/staff` vs `/owner` isolation, `GuildSettingsManager` backward compatibility, and persistence across restart? *[Acceptance Condition, Spec §SC-002..004, Quickstart §3 — Verified in `scripts/test_web_security.js`]*
-- [ ] **CHK042** Is a zero-downtime, zero-DB-migration rollback path (`USE_LEGACY_WEB=true` or removing `web/dist/` to revert immediately to `web/views/*.html`) explicitly documented for VPS deployment? *[Rollback, Plan §8, Quickstart §2]*
+- [x] **CHK042** Is a zero-downtime, zero-DB-migration rollback path (`USE_LEGACY_WEB=true` or removing `web/dist/` to revert immediately to `web/views/*.html`) explicitly documented for VPS deployment? *[Rollback, Plan §8, Quickstart §2 — Verified in `web/server.js` & `scripts/test_web_security.js`]*

@@ -9,6 +9,11 @@ cookies*
 
 # Dependencies
 node_modules/
+web/client/node_modules/
+
+# Built web client bundle & TypeScript build caches
+web/dist/
+*.tsbuildinfo
 
 # Private User Data & Runtime State
 database/

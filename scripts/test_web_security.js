@@ -1,10 +1,12 @@
 /**
  * Phase 2 Security, Authorization, Backward Compatibility & SSE Regression Tests
- * Covers T004-T009 for Swarika Product Redesign.
+ * Covers T004-T009 + R1, R2, R3 for Swarika Product Redesign.
  */
 
 const assert = require('assert');
 const http = require('http');
+const fs = require('fs');
+const { EventEmitter } = require('events');
 const { PermissionsBitField } = require('discord.js');
 
 // Configure isolated test environment BEFORE requiring server/managers
@@ -26,6 +28,8 @@ const REGULAR_USER_ID = '200000000000000002';
 const MANAGER_USER_ID = '300000000000000003';
 const STAFF_USER_ID = '400000000000000004';
 const LEGACY_GUILD_ID = '900000000000000002';
+
+const delay = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
 function requestJson(baseUrl, path, { method = 'GET', cookie = '', body = null } = {}) {
     return new Promise((resolve, reject) => {
@@ -66,11 +70,13 @@ function openSse(baseUrl, path, cookie) {
                 return;
             }
             let buffer = '';
+            let ended = false;
+            res.on('end', () => { ended = true; });
             const onData = (chunk) => {
                 buffer += chunk.toString();
                 if (buffer.includes('event: snapshot\n')) {
                     res.off('data', onData);
-                    resolve({ status: res.statusCode, initialChunk: buffer, req, res });
+                    resolve({ status: res.statusCode, initialChunk: buffer, req, res, isEnded: () => ended });
                 }
             };
             res.on('data', onData);
@@ -83,12 +89,19 @@ function openSse(baseUrl, path, cookie) {
 async function run() {
     console.log('Running Phase 2 Web Security, DB Compatibility & SSE Tests...');
 
-    // Snapshot test keys for clean teardown
+    // Snapshot on-disk files and in-memory state for clean restoration
+    const settingsDiskBefore = fs.existsSync(guildSettingsManager.filePath)
+        ? fs.readFileSync(guildSettingsManager.filePath, 'utf8')
+        : null;
+    const djDiskBefore = fs.existsSync(djManager.filePath)
+        ? fs.readFileSync(djManager.filePath, 'utf8')
+        : null;
     const hadTestGuildSettings = guildSettingsManager.cache.has(TEST_GUILD_ID);
     const prevTestGuildSettings = guildSettingsManager.cache.get(TEST_GUILD_ID);
 
     let liveMemberPerms = new PermissionsBitField(PermissionsBitField.Flags.ManageGuild);
-    let serverInstance = null;
+    const clientEmitter = new EventEmitter();
+    const origMaxSse = webServer.maxSseConnections;
 
     try {
         // ---------------------------------------------------------------------
@@ -178,7 +191,8 @@ async function run() {
             shard: { count: 1 },
             guilds: { cache: new Map([[TEST_GUILD_ID, mockGuild]]) },
             players: new Map([[TEST_GUILD_ID, playerCustom]]),
-            on: () => {}
+            on: clientEmitter.on.bind(clientEmitter),
+            emit: clientEmitter.emit.bind(clientEmitter)
         };
         webServer.setDiscordClient(mockClient);
 
@@ -189,8 +203,8 @@ async function run() {
         db.data.users[STAFF_USER_ID] = { id: STAFF_USER_ID, username: 'Staff', globalName: 'Staff', guilds: [] };
         access.addStaff(STAFF_USER_ID, OWNER_ID, 'helper');
 
-        serverInstance = await webServer.start(0);
-        const { port } = serverInstance.address();
+        const srv = await webServer.start(0);
+        const { port } = srv.address();
         const baseUrl = `http://127.0.0.1:${port}`;
 
         const loginAs = async (uid) => {
@@ -239,7 +253,7 @@ async function run() {
             }
         })).status, 400);
 
-        // Valid full settings save -> 200
+        // Valid full settings save -> 200 + verify debounced disk persistence (R3)
         const saveRes = await requestJson(baseUrl, `/api/guilds/${TEST_GUILD_ID}/settings`, {
             method: 'POST',
             cookie: managerCookie,
@@ -261,29 +275,129 @@ async function run() {
         assert.strictEqual(saveRes.json.settings.defaultAutoplay, true);
         assert.strictEqual(saveRes.json.settings.defaultLoop, 'track');
 
-        // SSE stream -> initial snapshot + 3-connection cap (4th returns 429)
+        // Await debounced async write (>100ms) and verify disk contents
+        await delay(250);
+        const persistedJson = JSON.parse(fs.readFileSync(guildSettingsManager.filePath, 'utf8'));
+        const diskGuild = persistedJson.guilds[TEST_GUILD_ID];
+        assert.ok(diskGuild, 'Expected guild settings to be flushed to disk');
+        assert.strictEqual(diskGuild.prefix, '!');
+        assert.strictEqual(diskGuild.defaultVolume, 65);
+        assert.strictEqual(diskGuild.announceChannelId, '555555555555555555');
+        assert.deepStrictEqual(diskGuild.allowedChannels, ['555555555555555555']);
+        assert.strictEqual(diskGuild.defaultAutoplay, true);
+        assert.strictEqual(diskGuild.defaultLoop, 'track');
+
+        // ---------------------------------------------------------------------
+        // 4. R1: Role Event Cache Invalidation (guildRoleUpdate, guildRoleDelete, guildRoleCreate)
+        // ---------------------------------------------------------------------
+        // Warm liveMemberCache via GET
+        assert.strictEqual((await requestJson(baseUrl, `/api/guilds/${TEST_GUILD_ID}`, { cookie: managerCookie })).status, 200);
+        assert.strictEqual(webServer.liveMemberCache.has(`${TEST_GUILD_ID}:${MANAGER_USER_ID}`), true);
+
+        // Revoke perms on live member & emit guildRoleUpdate -> cache must invalidate immediately (no stale 5s 200!)
+        liveMemberPerms = new PermissionsBitField(0n);
+        mockClient.emit('guildRoleUpdate', { guild: { id: TEST_GUILD_ID } }, { guild: { id: TEST_GUILD_ID } });
+        assert.strictEqual(webServer.liveMemberCache.has(`${TEST_GUILD_ID}:${MANAGER_USER_ID}`), false);
+        assert.strictEqual((await requestJson(baseUrl, `/api/guilds/${TEST_GUILD_ID}`, { cookie: managerCookie })).status, 403);
+
+        // Restore perms & emit guildRoleCreate -> cache invalidates -> 200 again
+        liveMemberPerms = new PermissionsBitField(PermissionsBitField.Flags.ManageGuild);
+        mockClient.emit('guildRoleCreate', { guild: { id: TEST_GUILD_ID } });
+        assert.strictEqual(webServer.liveMemberCache.has(`${TEST_GUILD_ID}:${MANAGER_USER_ID}`), false);
+        assert.strictEqual((await requestJson(baseUrl, `/api/guilds/${TEST_GUILD_ID}`, { cookie: managerCookie })).status, 200);
+
+        // Revoke perms & emit guildRoleDelete -> cache invalidates -> 403 immediately
+        liveMemberPerms = new PermissionsBitField(0n);
+        mockClient.emit('guildRoleDelete', { guild: { id: TEST_GUILD_ID } });
+        assert.strictEqual(webServer.liveMemberCache.has(`${TEST_GUILD_ID}:${MANAGER_USER_ID}`), false);
+        assert.strictEqual((await requestJson(baseUrl, `/api/guilds/${TEST_GUILD_ID}`, { cookie: managerCookie })).status, 403);
+
+        // Restore manager permissions for SSE tests
+        liveMemberPerms = new PermissionsBitField(PermissionsBitField.Flags.ManageGuild);
+        mockClient.emit('guildRoleUpdate', { guild: { id: TEST_GUILD_ID } }, { guild: { id: TEST_GUILD_ID } });
+
+        // R1 (US2): Player loopMode consistency across POST /player, GET /guilds/:guildId, and SSE snapshot
+        playerCustom.setLoop = (mode) => {
+            playerCustom.loop = mode === 'off' ? false : mode;
+        };
+        for (const mode of ['track', 'queue', 'off']) {
+            const actRes = await requestJson(baseUrl, `/api/guilds/${TEST_GUILD_ID}/player`, {
+                method: 'POST',
+                cookie: managerCookie,
+                body: { action: 'loop', value: mode }
+            });
+            assert.strictEqual(actRes.status, 200);
+            assert.strictEqual(actRes.json.loopMode, mode);
+
+            const snapRes = await requestJson(baseUrl, `/api/guilds/${TEST_GUILD_ID}`, { cookie: managerCookie });
+            assert.strictEqual(snapRes.status, 200);
+            assert.strictEqual(snapRes.json.player.loopMode, mode);
+
+            const sseCheck = await openSse(baseUrl, `/api/guilds/${TEST_GUILD_ID}/stream`, managerCookie);
+            assert.strictEqual(sseCheck.status, 200);
+            assert.strictEqual(sseCheck.initialChunk.includes(`"loopMode":"${mode}"`), true);
+            sseCheck.req.destroy();
+            await delay(40);
+        }
+
+        // ---------------------------------------------------------------------
+        // 5. R2: SSE Lifecycle, Per-User Cap, Global Cap, Disconnect & Abort Cleanup
+        // ---------------------------------------------------------------------
         const s1 = await openSse(baseUrl, `/api/guilds/${TEST_GUILD_ID}/stream`, managerCookie);
         const s2 = await openSse(baseUrl, `/api/guilds/${TEST_GUILD_ID}/stream`, managerCookie);
         const s3 = await openSse(baseUrl, `/api/guilds/${TEST_GUILD_ID}/stream`, managerCookie);
         assert.strictEqual(s1.status, 200);
         assert.strictEqual(s1.initialChunk.includes('event: snapshot'), true);
+        assert.strictEqual(webServer.sseConnections.size, 3);
+        assert.strictEqual(webServer.sseConnectionsByUser.get(MANAGER_USER_ID).size, 3);
+
+        // Per-user cap (4th returns 429)
         const s4 = await openSse(baseUrl, `/api/guilds/${TEST_GUILD_ID}/stream`, managerCookie);
         assert.strictEqual(s4.status, 429);
+
+        // Client disconnect releases counters & clears timers
         s1.req.destroy();
         s2.req.destroy();
         s3.req.destroy();
+        await delay(80);
+        assert.strictEqual(webServer.sseConnections.size, 0);
+        assert.strictEqual(webServer.sseConnectionsByUser.has(MANAGER_USER_ID), false);
 
-        // Live permission revocation (stale OAuth bitfield still says 32, live Discord says 0) -> 403 immediately
-        liveMemberPerms = new PermissionsBitField(0n);
-        const revokedRes = await requestJson(baseUrl, `/api/guilds/${TEST_GUILD_ID}/settings`, {
-            method: 'POST', cookie: managerCookie, body: { prefix: '$' }
-        });
-        assert.strictEqual(revokedRes.status, 403);
+        // Aborted/incomplete request cleanup
+        const sAbort = await openSse(baseUrl, `/api/guilds/${TEST_GUILD_ID}/stream`, managerCookie);
+        assert.strictEqual(webServer.sseConnections.size, 1);
+        sAbort.res.destroy();
+        await delay(80);
+        assert.strictEqual(webServer.sseConnections.size, 0);
 
-        // Staff vs Owner Isolation (A1)
+        // Global SSE connection cap (temporarily set maxSseConnections = 2)
+        webServer.maxSseConnections = 2;
+        const g1 = await openSse(baseUrl, `/api/guilds/${TEST_GUILD_ID}/stream`, managerCookie);
+        const g2 = await openSse(baseUrl, `/api/guilds/${TEST_GUILD_ID}/stream`, ownerCookie);
+        assert.strictEqual(g1.status, 200);
+        assert.strictEqual(g2.status, 200);
+        assert.strictEqual(webServer.sseConnections.size, 2);
+        const gOver = await openSse(baseUrl, `/api/guilds/${TEST_GUILD_ID}/stream`, ownerCookie);
+        assert.strictEqual(gOver.status, 429);
+        g1.req.destroy();
+        g2.req.destroy();
+        await delay(80);
+        assert.strictEqual(webServer.sseConnections.size, 0);
+        webServer.maxSseConnections = origMaxSse;
+
+        // Staff vs Owner Isolation (A1 & Phase 6)
         assert.strictEqual((await requestJson(baseUrl, '/api/staff/overview', { cookie: staffCookie })).status, 200);
         assert.strictEqual((await requestJson(baseUrl, '/api/owner/analytics', { cookie: staffCookie })).status, 403);
         assert.strictEqual((await requestJson(baseUrl, '/api/owner/telemetry', { cookie: staffCookie })).status, 403);
+        assert.strictEqual((await requestJson(baseUrl, '/api/owner/pricing', { method: 'POST', cookie: staffCookie, body: { productId: 'prod_server_1m', price: 1 } })).status, 403);
+        assert.strictEqual((await requestJson(baseUrl, '/api/owner/staff', { method: 'POST', cookie: staffCookie, body: { userId: REGULAR_USER_ID } })).status, 403);
+        assert.strictEqual((await requestJson(baseUrl, '/api/owner/pricing', { method: 'POST', cookie: memberCookie, body: { productId: 'prod_server_1m', price: 1 } })).status, 403);
+        assert.strictEqual((await requestJson(baseUrl, '/api/owner/pricing', { method: 'POST', body: { productId: 'prod_server_1m', price: 1 } })).status, 403);
+        for (const portalPath of ['/dashboard', '/staff', '/owner']) {
+            const portalRes = await requestJson(baseUrl, portalPath);
+            assert.strictEqual(portalRes.status, 200);
+            assert.strictEqual(portalRes.body.includes('<div id="root"></div>'), true);
+        }
 
         // Bot Owner access -> 200 & zero leaked secrets
         const ownerAnalytics = await requestJson(baseUrl, '/api/owner/analytics', { cookie: ownerCookie });
@@ -293,21 +407,141 @@ async function run() {
         assert.strictEqual(ownerTelemetry.json.bot.guildsCount, 1);
         assert.strictEqual(ownerTelemetry.body.includes(process.env.SESSION_SECRET), false);
 
-        // POST /auth/logout clears session
+        // R4 (US2): POST /auth/logout clears session and invalidates subsequent /api/me & guild calls
         const logoutRes = await requestJson(baseUrl, '/auth/logout', { method: 'POST', cookie: ownerCookie });
         assert.strictEqual(logoutRes.status, 200);
         assert.strictEqual(logoutRes.json.success, true);
+        const clearedCookies = (logoutRes.headers['set-cookie'] || []).join('; ');
+        assert.strictEqual(clearedCookies.includes('swarika_user_id=;'), true);
+        const meAfterLogout = await requestJson(baseUrl, '/api/me');
+        assert.strictEqual(meAfterLogout.status, 200);
+        assert.strictEqual(meAfterLogout.json.loggedIn, false);
+        assert.strictEqual(meAfterLogout.json.user, null);
+        assert.strictEqual((await requestJson(baseUrl, `/api/guilds/${TEST_GUILD_ID}`)).status, 401);
 
-        console.log('✅ All Phase 2 Security, DB Compatibility & SSE Tests Passed!');
-    } finally {
-        if (serverInstance) {
-            await new Promise(resolve => serverInstance.close(resolve));
+        // ---------------------------------------------------------------------
+        // 6. T014: Express SPA Serving & USE_LEGACY_WEB=true Rollback Verification
+        // ---------------------------------------------------------------------
+        const prevLegacyEnv = process.env.USE_LEGACY_WEB;
+        try {
+            process.env.USE_LEGACY_WEB = 'false';
+            for (const routePath of ['/', '/features', '/premium', '/docs', '/support', '/status', '/commands', '/login', '/team', '/privacy', '/terms']) {
+                const spaRes = await requestJson(baseUrl, routePath);
+                assert.strictEqual(spaRes.status, 200, `Expected 200 on ${routePath}`);
+                assert.strictEqual(spaRes.body.includes('<div id="root"></div>'), true, `Expected SPA shell on ${routePath}`);
+            }
+
+            const productsRes = await requestJson(baseUrl, '/api/products');
+            assert.strictEqual(productsRes.status, 200);
+            assert.strictEqual(typeof productsRes.json, 'object');
+
+            const cmdsRes = await requestJson(baseUrl, '/api/commands');
+            assert.strictEqual(cmdsRes.status, 200);
+            assert.strictEqual(Array.isArray(cmdsRes.json.commands), true);
+
+            // Rollback to legacy static HTML views
+            process.env.USE_LEGACY_WEB = 'true';
+            const legacyRoot = await requestJson(baseUrl, '/');
+            assert.strictEqual(legacyRoot.status, 200);
+            assert.strictEqual(legacyRoot.body.includes('/css/style.css'), true);
+
+            const legacyPremium = await requestJson(baseUrl, '/premium');
+            assert.strictEqual(legacyPremium.status, 302);
+            assert.strictEqual(legacyPremium.headers.location, '/');
+
+            // Existing redirects & public APIs preserved
+            const inviteRes = await requestJson(baseUrl, '/invite');
+            assert.strictEqual(inviteRes.status, 302);
+            assert.strictEqual(inviteRes.headers.location.includes('discord.com/oauth2/authorize'), true);
+
+            const checkoutRes = await requestJson(baseUrl, '/checkout');
+            assert.strictEqual(checkoutRes.status, 302);
+            assert.strictEqual(checkoutRes.headers.location.includes('discord.gg/'), true);
+
+            const statusRes = await requestJson(baseUrl, '/api/status');
+            assert.strictEqual(statusRes.status, 200);
+            assert.strictEqual(statusRes.json.success, true);
+
+            // OAuth error redirect paths -> /login?error=... in SPA mode
+            process.env.USE_LEGACY_WEB = 'false';
+            const missingCodeRes = await requestJson(baseUrl, '/auth/callback');
+            assert.strictEqual(missingCodeRes.status, 302);
+            assert.strictEqual(missingCodeRes.headers.location, '/login?error=missing_code');
+
+            const oauthStart = await requestJson(baseUrl, '/auth/discord');
+            const oauthStateCookie = (oauthStart.headers['set-cookie'] || []).map(c => c.split(';')[0]).join('; ');
+            const stateMatch = oauthStateCookie.match(/oauth_state=([^;]+)/);
+            assert.ok(stateMatch, 'Expected oauth_state cookie on /auth/discord');
+            const stateVal = stateMatch[1];
+
+            // State mismatch -> 403
+            const badStateRes = await requestJson(baseUrl, `/auth/callback?code=abc&state=wrong`, { cookie: oauthStateCookie });
+            assert.strictEqual(badStateRes.status, 403);
+
+            // Missing client secret -> /login?error=oauth_not_configured
+            const prevSecret = process.env.CLIENT_SECRET;
+            const prevDiscordSecret = process.env.DISCORD_CLIENT_SECRET;
+            delete process.env.CLIENT_SECRET;
+            delete process.env.DISCORD_CLIENT_SECRET;
+            try {
+                const noSecretRes = await requestJson(baseUrl, `/auth/callback?code=abc&state=${stateVal}`, { cookie: oauthStateCookie });
+                assert.strictEqual(noSecretRes.status, 302);
+                assert.strictEqual(noSecretRes.headers.location, '/login?error=oauth_not_configured');
+            } finally {
+                if (prevSecret !== undefined) process.env.CLIENT_SECRET = prevSecret;
+                if (prevDiscordSecret !== undefined) process.env.DISCORD_CLIENT_SECRET = prevDiscordSecret;
+            }
+
+            // Token exchange error -> /login?error=oauth_failed
+            const axios = require('axios');
+            const origPost = axios.post;
+            process.env.CLIENT_SECRET = 'dummy_test_secret';
+            axios.post = async () => { throw new Error('simulated_oauth_failure'); };
+            try {
+                const failedRes = await requestJson(baseUrl, `/auth/callback?code=abc&state=${stateVal}`, { cookie: oauthStateCookie });
+                assert.strictEqual(failedRes.status, 302);
+                assert.strictEqual(failedRes.headers.location, '/login?error=oauth_failed');
+            } finally {
+                axios.post = origPost;
+                if (prevSecret === undefined) delete process.env.CLIENT_SECRET;
+                else process.env.CLIENT_SECRET = prevSecret;
+            }
+        } finally {
+            if (prevLegacyEnv === undefined) delete process.env.USE_LEGACY_WEB;
+            else process.env.USE_LEGACY_WEB = prevLegacyEnv;
         }
-        // Clean up in-memory test artifacts
+
+        // WebServer.stop() closes active SSE streams, resets counters, and is idempotent
+        const sStop = await openSse(baseUrl, `/api/guilds/${TEST_GUILD_ID}/stream`, managerCookie);
+        assert.strictEqual(webServer.sseConnections.size, 1);
+        await webServer.stop();
+        await delay(50);
+        assert.strictEqual(webServer.sseConnections.size, 0);
+        assert.strictEqual(webServer.sseConnectionsByUser.size, 0);
+        assert.strictEqual(sStop.isEnded(), true);
+        await webServer.stop(); // Safe to call twice
+
+        console.log('✅ All Phase 2 Security, Role Invalidation, DB Compatibility & SSE Lifecycle Tests Passed!');
+    } finally {
+        webServer.maxSseConnections = origMaxSse;
+        await webServer.stop();
+        // Cancel any pending debounced timers and restore disk files cleanly
+        if (guildSettingsManager._saveTimer) {
+            clearTimeout(guildSettingsManager._saveTimer);
+            guildSettingsManager._saveTimer = null;
+        }
+        if (djManager._saveTimer) {
+            clearTimeout(djManager._saveTimer);
+            djManager._saveTimer = null;
+        }
         if (hadTestGuildSettings) guildSettingsManager.cache.set(TEST_GUILD_ID, prevTestGuildSettings);
         else guildSettingsManager.cache.delete(TEST_GUILD_ID);
         guildSettingsManager.cache.delete(LEGACY_GUILD_ID);
         djManager.cache.delete(TEST_GUILD_ID);
+
+        if (settingsDiskBefore !== null) fs.writeFileSync(guildSettingsManager.filePath, settingsDiskBefore, 'utf8');
+        if (djDiskBefore !== null) fs.writeFileSync(djManager.filePath, djDiskBefore, 'utf8');
+
         delete db.data.users[OWNER_ID];
         delete db.data.users[REGULAR_USER_ID];
         delete db.data.users[MANAGER_USER_ID];
