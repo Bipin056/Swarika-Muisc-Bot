@@ -278,7 +278,7 @@ class WebServer {
         this.app.get('/features', servePage('features.html'));
         this.app.get('/commands', servePage('commands.html'));
         this.app.get('/team', servePage('team.html'));
-        this.app.get('/premium', (req, res) => (this.shouldServeSpa() ? res.sendFile(distIndex) : res.redirect('/')));
+        this.app.get('/premium', (req, res) => res.redirect('/'));
         this.app.get('/docs', servePage('docs.html'));
         this.app.get('/status', servePage('status.html'));
         this.app.get('/dashboard', servePage('dashboard.html'));

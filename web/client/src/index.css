@@ -1,13 +1,14 @@
 @import "tailwindcss";
 
 :root {
-  --bg-canvas: #0B0B0F;
-  --bg-surface: #121218;
-  --bg-elevated: #181820;
-  --border-hairline: #242430;
+  --bg-canvas: #09080C;
+  --bg-surface: #121117;
+  --bg-elevated: #1A1720;
+  --border-hairline: #26232F;
   --text-primary: #F4F4F6;
   --text-secondary: #A1A1B3;
   --text-muted: #717182;
+  --accent-pink: #EC4899;
   --accent-primary: #8B5CF6;
   --accent-hover: #7C3AED;
   --status-live: #10B981;
@@ -30,7 +31,7 @@
   h4,
   .font-display {
     font-family: 'Space Grotesk', 'Inter', system-ui, sans-serif;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.025em;
   }
 
   code,
@@ -43,4 +44,53 @@
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+.swarika-hero-wash {
+  background:
+    radial-gradient(ellipse 75% 48% at 50% -6%, rgba(236, 72, 153, 0.16), transparent 68%),
+    radial-gradient(ellipse 60% 42% at 68% 8%, rgba(139, 92, 246, 0.14), transparent 72%),
+    var(--bg-canvas);
+}
+
+@keyframes swarika-marquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.swarika-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: swarika-marquee 38s linear infinite;
+  will-change: transform;
+}
+
+.swarika-marquee-wrap:hover .swarika-marquee-track {
+  animation-play-state: paused;
+}
+
+@keyframes swarika-eq {
+  0%,
+  100% {
+    transform: scaleY(0.28);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.swarika-eq-bar {
+  transform-origin: bottom;
+  animation: swarika-eq 1.15s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .swarika-marquee-track,
+  .swarika-eq-bar {
+    animation: none !important;
+  }
 }

@@ -425,11 +425,15 @@ async function run() {
         const prevLegacyEnv = process.env.USE_LEGACY_WEB;
         try {
             process.env.USE_LEGACY_WEB = 'false';
-            for (const routePath of ['/', '/features', '/premium', '/docs', '/support', '/status', '/commands', '/login', '/team', '/privacy', '/terms']) {
+            for (const routePath of ['/', '/features', '/docs', '/support', '/status', '/commands', '/login', '/team', '/privacy', '/terms']) {
                 const spaRes = await requestJson(baseUrl, routePath);
                 assert.strictEqual(spaRes.status, 200, `Expected 200 on ${routePath}`);
                 assert.strictEqual(spaRes.body.includes('<div id="root"></div>'), true, `Expected SPA shell on ${routePath}`);
             }
+
+            const premiumRedirect = await requestJson(baseUrl, '/premium');
+            assert.strictEqual(premiumRedirect.status, 302);
+            assert.strictEqual(premiumRedirect.headers.location, '/');
 
             const productsRes = await requestJson(baseUrl, '/api/products');
             assert.strictEqual(productsRes.status, 200);
