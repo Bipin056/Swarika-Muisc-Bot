@@ -38,12 +38,17 @@ const LavalinkManager = require('../src/LavalinkManager');
 const commandCatalog = require('../src/CommandCatalog');
 const { COMMANDS, CATEGORIES } = commandCatalog;
 
+const { PermissionsBitField } = require('discord.js');
+const GuildSettingsManagerClass = guildSettingsManager.constructor;
+
 class WebServer {
     constructor() {
         this.app = express();
         this.port = process.env.PORT || process.env.WEB_PORT || 3000;
         this.discordClient = null;
         this.server = null;
+        this.sseConnectionsByUser = new Map(); // userId -> Set<res>
+        this.liveMemberCache = new Map(); // `${guildId}:${userId}` -> { canManage, fetchedAt }
 
         this.setupMiddleware();
         this.setupRoutes();
@@ -52,6 +57,115 @@ class WebServer {
     setDiscordClient(client) {
         this.discordClient = client;
         paymentManager.setDiscordClient(client);
+        // Immediately invalidate cached guild permission checks on role/member/guild updates
+        if (client && typeof client.on === 'function') {
+            const invalidate = (guildId, userId) => {
+                if (guildId && userId) this.liveMemberCache.delete(`${guildId}:${userId}`);
+                else if (guildId) {
+                    for (const key of this.liveMemberCache.keys()) {
+                        if (key.startsWith(`${guildId}:`)) this.liveMemberCache.delete(key);
+                    }
+                }
+            };
+            client.on('guildMemberUpdate', (_oldM, newM) => invalidate(newM?.guild?.id, newM?.id));
+            client.on('guildMemberRemove', (m) => invalidate(m?.guild?.id, m?.id));
+            client.on('guildUpdate', (_oldG, newG) => invalidate(newG?.id));
+        }
+    }
+
+    static hasOAuthManagePerms(userGuild) {
+        if (!userGuild) return false;
+        if (userGuild.owner) return true;
+        try {
+            const perms = BigInt(userGuild.permissions || 0);
+            return (perms & 0x28n) !== 0n; // ADMINISTRATOR (0x8) | MANAGE_GUILD (0x20)
+        } catch (_) {
+            return false;
+        }
+    }
+
+    /**
+     * Server-side guild manager verification with live Discord revalidation.
+     * Mutating requests pass forceFresh=true to bypass any short-lived cache.
+     */
+    async canManageGuild(reqUser, guildId, { forceFresh = false } = {}) {
+        if (!reqUser) return { allowed: false, status: 401, reason: 'Unauthorized' };
+        if (!/^\d{15,22}$/.test(String(guildId || ''))) {
+            return { allowed: false, status: 400, reason: 'Invalid guild ID.' };
+        }
+        if (authManager.isBotOwner(reqUser.id)) {
+            return { allowed: true, status: 200, reason: 'bot_owner' };
+        }
+
+        const guild = this.discordClient?.guilds?.cache?.get(guildId);
+        if (guild) {
+            if (guild.ownerId === reqUser.id) {
+                return { allowed: true, status: 200, reason: 'guild_owner' };
+            }
+            const cacheKey = `${guildId}:${reqUser.id}`;
+            const cached = !forceFresh ? this.liveMemberCache.get(cacheKey) : null;
+            if (cached && Date.now() - cached.fetchedAt < 5000) {
+                return cached.canManage
+                    ? { allowed: true, status: 200, reason: 'live_member_cached' }
+                    : { allowed: false, status: 403, reason: 'Insufficient Discord server permissions (Manage Server or Administrator required).' };
+            }
+            try {
+                let member = !forceFresh ? guild.members?.cache?.get(reqUser.id) : null;
+                if (!member && typeof guild.members?.fetch === 'function') {
+                    member = await guild.members.fetch({ user: reqUser.id, force: forceFresh });
+                }
+                if (!member) {
+                    this.liveMemberCache.delete(cacheKey);
+                    return { allowed: false, status: 403, reason: 'You are not a member of this server.' };
+                }
+                const perms = member.permissions;
+                const canManage = Boolean(
+                    perms?.has?.(PermissionsBitField.Flags.Administrator) ||
+                    perms?.has?.(PermissionsBitField.Flags.ManageGuild)
+                );
+                this.liveMemberCache.set(cacheKey, { canManage, fetchedAt: Date.now() });
+                return canManage
+                    ? { allowed: true, status: 200, reason: 'live_member' }
+                    : { allowed: false, status: 403, reason: 'Insufficient Discord server permissions (Manage Server or Administrator required).' };
+            } catch (_) {
+                this.liveMemberCache.delete(cacheKey);
+                return { allowed: false, status: 403, reason: 'You do not have permission to manage this server.' };
+            }
+        }
+
+        // Bot is not in guild: check OAuth2 guild bitfield
+        const userGuild = (reqUser.guilds || []).find(g => g.id === guildId);
+        if (!WebServer.hasOAuthManagePerms(userGuild)) {
+            return { allowed: false, status: 403, reason: 'Insufficient Discord server permissions (Manage Server or Administrator required).' };
+        }
+        return { allowed: true, status: 200, reason: 'oauth_guild' };
+    }
+
+    static buildPlayerSnapshot(player, settings) {
+        if (!player) return null;
+        const loopMode = player.loopMode || (player.loop === false ? 'off' : (player.loop || 'off'));
+        return {
+            isPlaying: Boolean(player.isPlaying),
+            isPaused: Boolean(player.isPaused),
+            volume: player.volume ?? settings?.defaultVolume ?? 100,
+            loopMode,
+            autoplay: Boolean(player.autoplay),
+            currentTrack: player.currentTrack ? {
+                title: player.currentTrack.title,
+                author: player.currentTrack.author || player.currentTrack.uploader || 'Unknown Artist',
+                duration: player.currentTrack.duration || 0,
+                thumbnail: player.currentTrack.thumbnail || null,
+                url: player.currentTrack.url || null
+            } : null,
+            queueCount: Array.isArray(player.queue) ? player.queue.length : 0,
+            queuePreview: Array.isArray(player.queue)
+                ? player.queue.slice(0, 8).map(t => ({
+                    title: t.title,
+                    author: t.author || t.uploader || 'Unknown Artist',
+                    duration: t.duration || 0
+                }))
+                : []
+        };
     }
 
     setupMiddleware() {
@@ -272,6 +386,12 @@ class WebServer {
             res.redirect('/');
         });
 
+        this.app.post('/auth/logout', (req, res) => {
+            res.clearCookie('swarika_user_id');
+            res.clearCookie('bh_user_id');
+            res.json({ success: true });
+        });
+
         // =====================================================================
         // REST API Endpoints
         // =====================================================================
@@ -400,13 +520,27 @@ class WebServer {
             const profile = userProfileManager.getProfile(req.user.id);
             const userOrders = Object.values(db.data.orders || {}).filter(o => o.userId === req.user.id);
 
-            // Decorate user's guilds with Server Premium & live bot status
+            // Decorate user's guilds with Server Premium, manage permissions & live bot status
+            const isBotOwner = authManager.isBotOwner(req.user.id);
             const decoratedGuilds = (req.user.guilds || []).map(g => {
-                const isBotInGuild = Boolean(this.discordClient?.guilds?.cache?.has(g.id));
+                const liveGuild = this.discordClient?.guilds?.cache?.get(g.id);
+                const isBotInGuild = Boolean(liveGuild);
                 const player = this.discordClient?.players?.get(g.id);
                 const gSettings = guildSettingsManager.getSettings(g.id);
+                let canManage = isBotOwner || WebServer.hasOAuthManagePerms(g);
+                if (liveGuild) {
+                    const liveMember = liveGuild.members?.cache?.get(req.user.id);
+                    if (liveGuild.ownerId === req.user.id) canManage = true;
+                    else if (liveMember) {
+                        canManage = isBotOwner || Boolean(
+                            liveMember.permissions?.has?.(PermissionsBitField.Flags.Administrator) ||
+                            liveMember.permissions?.has?.(PermissionsBitField.Flags.ManageGuild)
+                        );
+                    }
+                }
                 return {
                     ...g,
+                    canManage,
                     hasPremium: entitlementManager.hasGuildPremium(g.id),
                     isOwner: g.owner || false,
                     isBotInGuild,
@@ -468,11 +602,10 @@ class WebServer {
 
         // Guild Info, Settings, Live Player & Branding
         this.app.get('/api/guilds/:guildId', this.authMiddleware, async (req, res) => {
-            if (!req.user) return res.status(401).json({ error: 'Unauthorized' });
             const { guildId } = req.params;
-            const userGuild = (req.user.guilds || []).find(g => g.id === guildId);
-            if (!userGuild && !authManager.isBotOwner(req.user.id)) {
-                return res.status(403).json({ error: 'Forbidden' });
+            const authz = await this.canManageGuild(req.user, guildId, { forceFresh: false });
+            if (!authz.allowed) {
+                return res.status(authz.status).json({ error: authz.reason });
             }
 
             const branding = brandingManager.getBranding(guildId);
@@ -481,41 +614,37 @@ class WebServer {
             const dj = djManager.getSettings(guildId);
             const language = await languageManager.getServerLanguage(guildId);
             const availableLanguages = Array.from(languageManager.loadedLanguages.keys());
-            const isBotInGuild = Boolean(this.discordClient?.guilds?.cache?.has(guildId));
+            const liveGuild = this.discordClient?.guilds?.cache?.get(guildId);
+            const isBotInGuild = Boolean(liveGuild);
+            const channels = liveGuild?.channels?.cache
+                ? Array.from(liveGuild.channels.cache.values())
+                    .filter(c => c && (c.isTextBased?.() || c.isVoiceBased?.()))
+                    .map(c => ({ id: c.id, name: c.name, type: c.type }))
+                : [];
+            const roles = liveGuild?.roles?.cache
+                ? Array.from(liveGuild.roles.cache.values())
+                    .filter(r => r && r.id !== liveGuild.id)
+                    .map(r => ({ id: r.id, name: r.name }))
+                : [];
 
             const player = this.discordClient?.players?.get(guildId);
-            const playerSnapshot = player ? {
-                isPlaying: Boolean(player.isPlaying),
-                isPaused: Boolean(player.isPaused),
-                volume: player.volume ?? settings.defaultVolume ?? 100,
-                loopMode: player.loopMode || 'off',
-                autoplay: Boolean(player.autoplay),
-                currentTrack: player.currentTrack ? {
-                    title: player.currentTrack.title,
-                    author: player.currentTrack.author || player.currentTrack.uploader || 'Unknown Artist',
-                    duration: player.currentTrack.duration || 0,
-                    thumbnail: player.currentTrack.thumbnail || null,
-                    url: player.currentTrack.url || null
-                } : null,
-                queueCount: Array.isArray(player.queue) ? player.queue.length : 0,
-                queuePreview: Array.isArray(player.queue)
-                    ? player.queue.slice(0, 8).map(t => ({
-                        title: t.title,
-                        author: t.author || t.uploader || 'Unknown Artist',
-                        duration: t.duration || 0
-                    }))
-                    : []
-            } : null;
+            const playerSnapshot = WebServer.buildPlayerSnapshot(player, settings);
 
             res.json({
                 guildId,
                 isPremium,
                 isBotInGuild,
                 branding,
+                channels,
+                roles,
                 settings: {
                     prefix: settings.prefix || '.',
                     defaultVolume: guildSettingsManager.getDefaultVolume(guildId),
-                    announceChannelId: settings.announceChannelId || null
+                    announceChannelId: settings.announceChannelId || null,
+                    allowedChannels: settings.allowedChannels || [],
+                    restrictedChannels: settings.restrictedChannels || [],
+                    defaultAutoplay: Boolean(settings.defaultAutoplay),
+                    defaultLoop: settings.defaultLoop || 'off'
                 },
                 dj: {
                     djMode: Boolean(dj.djMode),
@@ -528,45 +657,178 @@ class WebServer {
             });
         });
 
-        // Update Guild Music Settings (Prefix, Default Volume, DJ Mode, Language)
-        this.app.post('/api/guilds/:guildId/settings', this.authMiddleware, async (req, res) => {
-            if (!req.user) return res.status(401).json({ error: 'Unauthorized' });
+        // Live Playback SSE Stream (Server-Sent Events)
+        this.app.get('/api/guilds/:guildId/stream', this.authMiddleware, async (req, res) => {
             const { guildId } = req.params;
-            const userGuild = (req.user.guilds || []).find(g => g.id === guildId);
-            if (!userGuild && !authManager.isBotOwner(req.user.id)) {
-                return res.status(403).json({ success: false, message: 'You do not have permission to manage this server.' });
+            const authz = await this.canManageGuild(req.user, guildId, { forceFresh: true });
+            if (!authz.allowed) {
+                return res.status(authz.status).json({ error: authz.reason });
             }
 
-            const { prefix, defaultVolume, djMode, language } = req.body || {};
-            if (typeof prefix === 'string' && prefix.trim()) {
-                guildSettingsManager.setPrefix(guildId, prefix);
+            const userId = String(req.user.id);
+            let userStreams = this.sseConnectionsByUser.get(userId);
+            if (!userStreams) {
+                userStreams = new Set();
+                this.sseConnectionsByUser.set(userId, userStreams);
             }
-            if (defaultVolume !== undefined && !isNaN(Number(defaultVolume))) {
-                guildSettingsManager.setDefaultVolume(guildId, Number(defaultVolume));
+            if (userStreams.size >= 3) {
+                return res.status(429).json({ error: 'Too many active playback streams (max 3 per user).' });
             }
-            if (typeof djMode === 'boolean') {
-                djManager.setDJMode(guildId, djMode);
+
+            res.setHeader('Content-Type', 'text/event-stream');
+            res.setHeader('Cache-Control', 'no-cache, no-transform');
+            res.setHeader('Connection', 'keep-alive');
+            res.setHeader('X-Accel-Buffering', 'no');
+            if (typeof res.flushHeaders === 'function') res.flushHeaders();
+
+            userStreams.add(res);
+
+            const readSnapshot = () => {
+                const settings = guildSettingsManager.getSettings(guildId);
+                const player = this.discordClient?.players?.get(guildId);
+                return WebServer.buildPlayerSnapshot(player, settings);
+            };
+
+            let lastPayload = JSON.stringify(readSnapshot());
+            res.write(`event: snapshot\ndata: ${lastPayload}\n\n`);
+
+            const diffTimer = setInterval(() => {
+                if (res.writableEnded) return;
+                const nextPayload = JSON.stringify(readSnapshot());
+                if (nextPayload !== lastPayload) {
+                    lastPayload = nextPayload;
+                    res.write(`event: snapshot\ndata: ${nextPayload}\n\n`);
+                }
+            }, 1000);
+            if (diffTimer.unref) diffTimer.unref();
+
+            const heartbeatTimer = setInterval(() => {
+                if (!res.writableEnded) {
+                    res.write(': heartbeat\n\n');
+                }
+            }, 25000);
+            if (heartbeatTimer.unref) heartbeatTimer.unref();
+
+            req.on('close', () => {
+                clearInterval(diffTimer);
+                clearInterval(heartbeatTimer);
+                userStreams.delete(res);
+                if (userStreams.size === 0) {
+                    this.sseConnectionsByUser.delete(userId);
+                }
+            });
+        });
+
+        // Update Guild Music Settings
+        this.app.post('/api/guilds/:guildId/settings', this.authMiddleware, async (req, res) => {
+            const { guildId } = req.params;
+            const authz = await this.canManageGuild(req.user, guildId, { forceFresh: true });
+            if (!authz.allowed) {
+                return res.status(authz.status).json({ success: false, message: authz.reason });
             }
-            if (typeof language === 'string' && languageManager.loadedLanguages.has(language)) {
+
+            const {
+                prefix,
+                defaultVolume,
+                djMode,
+                djRoleId,
+                announceChannelId,
+                allowedChannels,
+                restrictedChannels,
+                defaultAutoplay,
+                defaultLoop,
+                language
+            } = req.body || {};
+
+            // Validate inputs before mutating state
+            if (prefix !== undefined) {
+                if (typeof prefix !== 'string' || !prefix.trim() || prefix.trim().length > 5) {
+                    return res.status(400).json({ success: false, message: 'Prefix must be a non-empty string up to 5 characters.' });
+                }
+            }
+            if (defaultVolume !== undefined) {
+                const num = Number(defaultVolume);
+                if (!Number.isFinite(num) || num < 0 || num > 100) {
+                    return res.status(400).json({ success: false, message: 'defaultVolume must be a number between 0 and 100.' });
+                }
+            }
+            if (announceChannelId !== undefined && announceChannelId !== null && announceChannelId !== '') {
+                if (!/^\d{15,22}$/.test(String(announceChannelId).trim())) {
+                    return res.status(400).json({ success: false, message: 'Invalid announceChannelId.' });
+                }
+            }
+            if (djRoleId !== undefined && djRoleId !== null && djRoleId !== '') {
+                if (!/^\d{15,22}$/.test(String(djRoleId).trim())) {
+                    return res.status(400).json({ success: false, message: 'Invalid djRoleId.' });
+                }
+            }
+            if (defaultLoop !== undefined && !['off', 'track', 'queue'].includes(defaultLoop)) {
+                return res.status(400).json({ success: false, message: 'defaultLoop must be off, track, or queue.' });
+            }
+            let normalizedAllowed = null;
+            let normalizedRestricted = null;
+            if (allowedChannels !== undefined) {
+                normalizedAllowed = GuildSettingsManagerClass.normalizeChannelIds(allowedChannels);
+                if (!normalizedAllowed) {
+                    return res.status(400).json({ success: false, message: 'allowedChannels must contain up to 50 valid Discord channel IDs.' });
+                }
+            }
+            if (restrictedChannels !== undefined) {
+                normalizedRestricted = GuildSettingsManagerClass.normalizeChannelIds(restrictedChannels);
+                if (!normalizedRestricted) {
+                    return res.status(400).json({ success: false, message: 'restrictedChannels must contain up to 50 valid Discord channel IDs.' });
+                }
+            }
+            if (normalizedAllowed && normalizedRestricted) {
+                const allowedSet = new Set(normalizedAllowed);
+                if (normalizedRestricted.some(id => allowedSet.has(id))) {
+                    return res.status(400).json({ success: false, message: 'allowedChannels and restrictedChannels cannot overlap.' });
+                }
+            }
+            if (language !== undefined && (typeof language !== 'string' || !languageManager.loadedLanguages.has(language))) {
+                return res.status(400).json({ success: false, message: 'Unsupported language.' });
+            }
+
+            if (prefix !== undefined) guildSettingsManager.setPrefix(guildId, prefix);
+            if (defaultVolume !== undefined) guildSettingsManager.setDefaultVolume(guildId, Number(defaultVolume));
+            if (announceChannelId !== undefined) {
+                guildSettingsManager.setAnnounceChannelId(guildId, announceChannelId ? String(announceChannelId).trim() : null);
+            }
+            if (normalizedAllowed !== null) guildSettingsManager.setAllowedChannels(guildId, normalizedAllowed);
+            if (normalizedRestricted !== null) guildSettingsManager.setRestrictedChannels(guildId, normalizedRestricted);
+            if (typeof defaultAutoplay === 'boolean') guildSettingsManager.setDefaultAutoplay(guildId, defaultAutoplay);
+            if (defaultLoop !== undefined) guildSettingsManager.setDefaultLoop(guildId, defaultLoop);
+            if (typeof djMode === 'boolean') djManager.setDJMode(guildId, djMode);
+            if (djRoleId !== undefined) {
+                if (djRoleId) djManager.setDJRole(guildId, String(djRoleId).trim());
+                else djManager.removeDJRole(guildId);
+            }
+            if (language !== undefined) {
                 await languageManager.setServerLanguage(guildId, language);
             }
 
+            const updatedSettings = guildSettingsManager.getSettings(guildId);
+            const updatedDj = djManager.getSettings(guildId);
             res.json({
                 success: true,
                 message: 'Server settings saved successfully.',
-                settings: guildSettingsManager.getSettings(guildId),
-                djMode: Boolean(djManager.getSettings(guildId).djMode),
+                settings: updatedSettings,
+                djMode: Boolean(updatedDj.djMode),
+                dj: {
+                    djMode: Boolean(updatedDj.djMode),
+                    twentyFourSeven: djManager.is247Enabled(guildId),
+                    djRoleId: updatedDj.djRoleId || null
+                },
                 language: await languageManager.getServerLanguage(guildId)
             });
         });
 
         // Toggle 24/7 Mode for Guild
-        this.app.post('/api/guilds/:guildId/247', this.authMiddleware, (req, res) => {
-            if (!req.user) return res.status(401).json({ error: 'Unauthorized' });
+        this.app.post('/api/guilds/:guildId/247', this.authMiddleware, async (req, res) => {
             const { guildId } = req.params;
-            const userGuild = (req.user.guilds || []).find(g => g.id === guildId);
-            if (!userGuild && !authManager.isBotOwner(req.user.id)) {
-                return res.status(403).json({ success: false, message: 'You do not have permission to manage this server.' });
+            const authz = await this.canManageGuild(req.user, guildId, { forceFresh: true });
+            if (!authz.allowed) {
+                return res.status(authz.status).json({ success: false, message: authz.reason });
             }
 
             const next = !djManager.is247Enabled(guildId);
@@ -580,11 +842,10 @@ class WebServer {
 
         // Live Music Player Remote Control
         this.app.post('/api/guilds/:guildId/player', this.authMiddleware, async (req, res) => {
-            if (!req.user) return res.status(401).json({ error: 'Unauthorized' });
             const { guildId } = req.params;
-            const userGuild = (req.user.guilds || []).find(g => g.id === guildId);
-            if (!userGuild && !authManager.isBotOwner(req.user.id)) {
-                return res.status(403).json({ success: false, message: 'Forbidden' });
+            const authz = await this.canManageGuild(req.user, guildId, { forceFresh: true });
+            if (!authz.allowed) {
+                return res.status(authz.status).json({ success: false, message: authz.reason });
             }
 
             const player = this.discordClient?.players?.get(guildId);
@@ -676,10 +937,12 @@ class WebServer {
 
         // Update Custom Branding
         this.app.post('/api/guilds/:guildId/branding', this.authMiddleware, async (req, res) => {
-            if (!req.user) return res.status(401).json({ error: 'Unauthorized' });
             const { guildId } = req.params;
+            const authz = await this.canManageGuild(req.user, guildId, { forceFresh: true });
+            if (!authz.allowed) {
+                return res.status(authz.status).json({ success: false, message: authz.reason });
+            }
 
-            // Authorization check
             const userGuild = (req.user.guilds || []).find(g => g.id === guildId);
             const isOwner = authManager.isBotOwner(req.user.id);
             const isGuildOwner = userGuild?.owner || isOwner;
@@ -695,8 +958,11 @@ class WebServer {
 
         // Reset Custom Branding
         this.app.post('/api/guilds/:guildId/branding/reset', this.authMiddleware, async (req, res) => {
-            if (!req.user) return res.status(401).json({ error: 'Unauthorized' });
             const { guildId } = req.params;
+            const authz = await this.canManageGuild(req.user, guildId, { forceFresh: true });
+            if (!authz.allowed) {
+                return res.status(authz.status).json({ success: false, message: authz.reason });
+            }
 
             const userGuild = (req.user.guilds || []).find(g => g.id === guildId);
             const isOwner = authManager.isBotOwner(req.user.id);
@@ -736,10 +1002,11 @@ class WebServer {
             }
         });
 
-        // Owner Portal Analytics API
+        // Owner Portal Analytics API (Strictly Bot Owner only)
         this.app.get('/api/owner/analytics', this.authMiddleware, (req, res) => {
-            if (!req.user || (!authManager.isBotOwner(req.user.id) && !authManager.isStaff(req.user.id))) {
-                return res.status(403).json({ error: 'Forbidden: Bot Owner or Staff authorization required.' });
+            if (!req.user) return res.status(401).json({ error: 'Unauthorized' });
+            if (!authManager.isBotOwner(req.user.id)) {
+                return res.status(403).json({ error: 'Forbidden: Bot Owner authorization required.' });
             }
 
             const activeGuilds = Object.values(db.data.entitlements.guilds).filter(g => g.active).length;
@@ -757,6 +1024,54 @@ class WebServer {
                 staff: db.data.staff,
                 promoCodes: db.data.promoCodes,
                 auditLogs: db.data.auditLogs.slice(-100).reverse()
+            });
+        });
+
+        // Owner Live Telemetry API (Strictly Bot Owner only — verifiable runtime metrics only)
+        this.app.get('/api/owner/telemetry', this.authMiddleware, (req, res) => {
+            if (!req.user) return res.status(401).json({ error: 'Unauthorized' });
+            if (!authManager.isBotOwner(req.user.id)) {
+                return res.status(403).json({ error: 'Forbidden: Bot Owner authorization required.' });
+            }
+
+            const c = this.discordClient;
+            const lavalinkStatus = LavalinkManager.getStatus();
+            const nodesMap = LavalinkManager.getNodes();
+            const nodes = [];
+            if (nodesMap && typeof nodesMap.entries === 'function') {
+                for (const [name, node] of nodesMap.entries()) {
+                    nodes.push({
+                        name,
+                        state: node?.state ?? null,
+                        latencyMs: LavalinkManager.nodeLatencies?.get(name) ?? null,
+                        health: LavalinkManager.nodeHealth?.get(name) || null,
+                        stats: node?.stats || null
+                    });
+                }
+            }
+
+            res.json({
+                ok: true,
+                bot: {
+                    ready: Boolean(c?.isReady?.()),
+                    tag: c?.user?.tag || null,
+                    pingMs: Math.round(c?.ws?.ping ?? -1),
+                    guildsCount: c?.guilds?.cache?.size || 0,
+                    usersCount: c?.guilds?.cache ? Array.from(c.guilds.cache.values()).reduce((s, g) => s + (g.memberCount || 0), 0) : 0,
+                    activePlayersCount: c?.players?.size || 0,
+                    shardCount: c?.shard?.count || 1,
+                    uptimeSec: Math.round(process.uptime()),
+                    memoryRssMb: Number((process.memoryUsage().rss / 1024 / 1024).toFixed(1))
+                },
+                lavalink: {
+                    ...lavalinkStatus,
+                    nodes
+                },
+                logs: {
+                    auditLogs: botState.getAuditLogs().slice(0, 50),
+                    errorLogs: botState.getErrorLogs(30)
+                },
+                updatedAt: Date.now()
             });
         });
 
