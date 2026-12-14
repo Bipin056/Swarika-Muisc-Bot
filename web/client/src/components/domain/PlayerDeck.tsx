@@ -1,9 +1,11 @@
+import { AnimatePresence, motion } from 'motion/react';
 import { Pause, Play, Repeat, Shuffle, SkipForward, Sparkles, Square, Volume2 } from 'lucide-react';
 import type { PlayerSnapshot, StreamMode } from '@/lib/api';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { StateEmpty, StatusBadge } from '@/components/domain/StateViews';
+import { EASE_SMOOTH } from '@/lib/motion';
 
 function formatDuration(msOrSec: number) {
   if (!msOrSec || msOrSec <= 0) return '00:00';
@@ -53,28 +55,37 @@ export function PlayerDeck({
           />
         </CardHeader>
         <CardContent className="space-y-5">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex min-w-0 items-center gap-4">
-              {player.currentTrack?.thumbnail ? (
-                <img
-                  src={player.currentTrack.thumbnail}
-                  alt={player.currentTrack.title}
-                  className="h-16 w-16 shrink-0 rounded-md border border-[#242430] object-cover"
-                />
-              ) : null}
-              <div className="min-w-0">
-                <h3 className="truncate font-display text-lg font-semibold text-[#F4F4F6]">
-                  {player.currentTrack?.title || 'Unknown Track'}
-                </h3>
-                <p className="truncate text-sm text-[#A1A1B3]">
-                  {player.currentTrack?.author || 'Unknown Artist'}
-                </p>
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={player.currentTrack?.title || 'unknown-track'}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.22, ease: EASE_SMOOTH }}
+              className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
+            >
+              <div className="flex min-w-0 items-center gap-4">
+                {player.currentTrack?.thumbnail ? (
+                  <img
+                    src={player.currentTrack.thumbnail}
+                    alt={player.currentTrack.title}
+                    className="h-16 w-16 shrink-0 rounded-md border border-[#242430] object-cover"
+                  />
+                ) : null}
+                <div className="min-w-0">
+                  <h3 className="truncate font-display text-lg font-semibold text-[#F4F4F6]">
+                    {player.currentTrack?.title || 'Unknown Track'}
+                  </h3>
+                  <p className="truncate text-sm text-[#A1A1B3]">
+                    {player.currentTrack?.author || 'Unknown Artist'}
+                  </p>
+                </div>
               </div>
-            </div>
-            <Badge variant="default" className="w-fit font-mono tabular-nums">
-              {formatDuration(player.currentTrack?.duration || 0)}
-            </Badge>
-          </div>
+              <Badge variant="default" className="w-fit font-mono tabular-nums">
+                {formatDuration(player.currentTrack?.duration || 0)}
+              </Badge>
+            </motion.div>
+          </AnimatePresence>
 
           <div className="flex flex-wrap items-center gap-2 border-t border-[#242430] pt-4">
             <Button
@@ -137,6 +148,14 @@ export function PlayerDeck({
             <span className="font-mono text-xs text-[#A1A1B3] tabular-nums">
               Volume: {player.volume}%
             </span>
+            <div className="h-1.5 w-24 overflow-hidden rounded-full bg-[#1F1D29]" aria-hidden="true">
+              <motion.div
+                className="h-full rounded-full bg-gradient-to-r from-[#8B5CF6] to-[#EC4899]"
+                initial={false}
+                animate={{ width: `${Math.max(0, Math.min(100, player.volume))}%` }}
+                transition={{ duration: 0.25, ease: EASE_SMOOTH }}
+              />
+            </div>
             <div className="flex flex-wrap gap-1.5">
               {[25, 50, 75, 100].map((v) => (
                 <Button
@@ -167,22 +186,32 @@ export function PlayerDeck({
             <p className="p-5 text-sm text-[#717182]">Queue is currently empty.</p>
           ) : (
             <div className="divide-y divide-[#242430]">
-              {player.queuePreview.map((track, idx) => (
-                <div key={`${track.title}:${idx}`} className="flex items-center justify-between gap-3 px-5 py-3">
-                  <div className="flex min-w-0 items-center gap-3">
-                    <span className="font-mono text-xs text-[#717182] tabular-nums">
-                      {String(idx + 1).padStart(2, '0')}
-                    </span>
-                    <div className="min-w-0">
-                      <div className="truncate text-sm font-medium text-[#F4F4F6]">{track.title}</div>
-                      <div className="truncate text-xs text-[#717182]">{track.author}</div>
+              <AnimatePresence initial={false}>
+                {player.queuePreview.map((track, idx) => (
+                  <motion.div
+                    key={`${track.title}:${idx}`}
+                    layout
+                    initial={{ opacity: 0, x: -8 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: 8 }}
+                    transition={{ duration: 0.2, ease: EASE_SMOOTH }}
+                    className="flex items-center justify-between gap-3 px-5 py-3"
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="font-mono text-xs text-[#717182] tabular-nums">
+                        {String(idx + 1).padStart(2, '0')}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="truncate text-sm font-medium text-[#F4F4F6]">{track.title}</div>
+                        <div className="truncate text-xs text-[#717182]">{track.author}</div>
+                      </div>
                     </div>
-                  </div>
-                  <span className="shrink-0 font-mono text-xs text-[#A1A1B3] tabular-nums">
-                    {formatDuration(track.duration)}
-                  </span>
-                </div>
-              ))}
+                    <span className="shrink-0 font-mono text-xs text-[#A1A1B3] tabular-nums">
+                      {formatDuration(track.duration)}
+                    </span>
+                  </motion.div>
+                ))}
+              </AnimatePresence>
             </div>
           )}
         </CardContent>

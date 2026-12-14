@@ -184,12 +184,41 @@ async function run() {
             }
         };
 
+        let ownerAvatarHash = 'avatar_hash_v1';
+        const mockUsersMap = new Map([
+            ['1029788826106859572', { id: '1029788826106859572', username: 'soloxking_77', globalName: 'SoloXKing', avatar: 'solo_hash_1' }],
+            ['1531120866577092668', { id: '1531120866577092668', username: 'waxxyy_01', globalName: 'Waxxyy', avatar: 'wax_hash_1' }]
+        ]);
+
         const mockClient = {
             isReady: () => true,
             ws: { ping: 24 },
             user: { tag: 'Swarika#0001' },
             shard: { count: 1 },
             guilds: { cache: new Map([[TEST_GUILD_ID, mockGuild]]) },
+            users: {
+                cache: new Map(),
+                fetch: async (uid) => {
+                    if (uid === OWNER_ID) {
+                        const h = ownerAvatarHash;
+                        return {
+                            id: OWNER_ID,
+                            username: '29.xo',
+                            globalName: '29.xo',
+                            avatar: h,
+                            displayAvatarURL: ({ forceStatic, size } = {}) =>
+                                `https://cdn.discordapp.com/avatars/${OWNER_ID}/${h}.${!forceStatic && h.startsWith('a_') ? 'gif' : 'png'}?size=${size || 256}`
+                        };
+                    }
+                    const u = mockUsersMap.get(uid);
+                    if (!u) throw new Error('Unknown User');
+                    return {
+                        ...u,
+                        displayAvatarURL: ({ forceStatic, size } = {}) =>
+                            `https://cdn.discordapp.com/avatars/${u.id}/${u.avatar}.${!forceStatic && u.avatar.startsWith('a_') ? 'gif' : 'png'}?size=${size || 256}`
+                    };
+                }
+            },
             players: new Map([[TEST_GUILD_ID, playerCustom]]),
             on: clientEmitter.on.bind(clientEmitter),
             emit: clientEmitter.emit.bind(clientEmitter)
@@ -443,6 +472,56 @@ async function run() {
             assert.strictEqual(cmdsRes.status, 200);
             assert.strictEqual(Array.isArray(cmdsRes.json.commands), true);
 
+            // Real Discord Team Profile Cards (/api/team + userUpdate cache invalidation + fallback)
+            const teamRes1 = await requestJson(baseUrl, '/api/team');
+            assert.strictEqual(teamRes1.status, 200);
+            assert.strictEqual(teamRes1.json.success, true);
+            assert.strictEqual(Array.isArray(teamRes1.json.team), true);
+            assert.ok(teamRes1.json.team.length >= 3, 'Expected at least 3 configured team members');
+            const ownerMember1 = teamRes1.json.team.find((m) => m.discordId === OWNER_ID);
+            assert.ok(ownerMember1, 'Expected owner member in /api/team');
+            assert.strictEqual(ownerMember1.needsConfig, false);
+            assert.ok(ownerMember1.avatarUrl && ownerMember1.avatarUrl.includes('avatar_hash_v1.png?size=256'));
+            if (process.env.DISCORD_TOKEN) {
+                assert.strictEqual(teamRes1.body.includes(process.env.DISCORD_TOKEN), false);
+            }
+
+            // Simulate Discord avatar change + userUpdate event -> cache invalidated immediately
+            ownerAvatarHash = 'a_updated_anim';
+            clientEmitter.emit('userUpdate', { id: OWNER_ID }, { id: OWNER_ID });
+            const teamRes2 = await requestJson(baseUrl, '/api/team');
+            assert.strictEqual(teamRes2.status, 200);
+            const ownerMember2 = teamRes2.json.team.find((m) => m.discordId === OWNER_ID);
+            assert.ok(ownerMember2.avatarUrl && ownerMember2.avatarUrl.includes('a_updated_anim.gif?size=256'), 'Expected userUpdate to invalidate TeamManager cache');
+
+            // Verify fallback when Discord fetch throws (no crash, avatarUrl null) and missing Discord ID marks needsConfig
+            const teamManager = require('../src/TeamManager');
+            const origUsersFetch = mockClient.users.fetch;
+            mockClient.users.fetch = async () => { throw new Error('Simulated Discord API failure'); };
+            teamManager.invalidateCache();
+            const teamResFallback = await requestJson(baseUrl, '/api/team');
+            assert.strictEqual(teamResFallback.status, 200);
+            assert.strictEqual(teamResFallback.json.team[0].avatarUrl, null);
+            assert.strictEqual(teamResFallback.json.team[0].needsConfig, false);
+            mockClient.users.fetch = origUsersFetch;
+            teamManager.invalidateCache();
+
+            const savedOwnerEnv = process.env.OWNER_ID;
+            const savedBotOwnerEnv = process.env.BOT_OWNER_ID;
+            delete process.env.OWNER_ID;
+            delete process.env.BOT_OWNER_ID;
+            try {
+                const unconfiguredTm = new teamManager.constructor();
+                const unconfiguredMembers = await unconfiguredTm.getTeamMembers(null);
+                const missingOwner = unconfiguredMembers.find((m) => m.category === 'founder');
+                assert.strictEqual(missingOwner.needsConfig, true);
+                assert.strictEqual(missingOwner.discordId, null);
+                assert.strictEqual(missingOwner.avatarUrl, null);
+            } finally {
+                if (savedOwnerEnv !== undefined) process.env.OWNER_ID = savedOwnerEnv;
+                if (savedBotOwnerEnv !== undefined) process.env.BOT_OWNER_ID = savedBotOwnerEnv;
+            }
+
             // Rollback to legacy static HTML views
             process.env.USE_LEGACY_WEB = 'true';
             const legacyRoot = await requestJson(baseUrl, '/');
@@ -507,6 +586,67 @@ async function run() {
                 assert.strictEqual(failedRes.headers.location, '/login?error=oauth_failed');
             } finally {
                 axios.post = origPost;
+                if (prevSecret === undefined) delete process.env.CLIENT_SECRET;
+                else process.env.CLIENT_SECRET = prevSecret;
+            }
+
+            // OAuth2 redirect_uri consistency & DISCORD_REDIRECT_URI tests
+            const prevRedirectUriEnv = process.env.DISCORD_REDIRECT_URI;
+            const prevNodeEnvOauth = process.env.NODE_ENV;
+            try {
+                // 1) Explicit DISCORD_REDIRECT_URI is used identically in /auth/discord and /auth/callback, ignoring arbitrary Host
+                process.env.DISCORD_REDIRECT_URI = 'https://swarika.example.com/auth/callback';
+                process.env.CLIENT_SECRET = 'dummy_test_secret';
+                const explicitStart = await requestJson(baseUrl, '/auth/discord', { headers: { host: 'evil.attacker.test' } });
+                assert.strictEqual(explicitStart.status, 302);
+                const authUrlObj = new URL(explicitStart.headers.location);
+                assert.strictEqual(authUrlObj.searchParams.get('redirect_uri'), 'https://swarika.example.com/auth/callback');
+
+                const explicitCookie = (explicitStart.headers['set-cookie'] || []).map(c => c.split(';')[0]).join('; ');
+                const explicitState = explicitCookie.match(/oauth_state=([^;]+)/)[1];
+
+                let capturedTokenRedirectUri = null;
+                const origGet = axios.get;
+                axios.post = async (_url, body) => {
+                    capturedTokenRedirectUri = new URLSearchParams(body).get('redirect_uri');
+                    return { data: { access_token: 'mock_token' } };
+                };
+                axios.get = async (url) => {
+                    if (url.endsWith('/users/@me')) return { data: { id: REGULAR_USER_ID, username: 'Member', global_name: 'Member' } };
+                    return { data: [] };
+                };
+                try {
+                    const cbRes = await requestJson(baseUrl, `/auth/callback?code=ok&state=${explicitState}`, {
+                        cookie: explicitCookie,
+                        headers: { host: 'evil.attacker.test' }
+                    });
+                    assert.strictEqual(cbRes.status, 302);
+                    assert.strictEqual(cbRes.headers.location, '/dashboard');
+                    assert.strictEqual(capturedTokenRedirectUri, 'https://swarika.example.com/auth/callback');
+                    assert.strictEqual(capturedTokenRedirectUri, authUrlObj.searchParams.get('redirect_uri'));
+                } finally {
+                    axios.post = origPost;
+                    axios.get = origGet;
+                }
+
+                // 2) Local dev fallback uses localhost:<port>/auth/callback and ignores arbitrary Host header
+                delete process.env.DISCORD_REDIRECT_URI;
+                process.env.NODE_ENV = 'development';
+                const devStart = await requestJson(baseUrl, '/auth/discord', { headers: { host: 'evil.attacker.test' } });
+                assert.strictEqual(devStart.status, 302);
+                const devAuthUrl = new URL(devStart.headers.location);
+                assert.strictEqual(devAuthUrl.searchParams.get('redirect_uri'), `http://localhost:${port}/auth/callback`);
+
+                // 3) Production without DISCORD_REDIRECT_URI fails safely to /login?error=oauth_not_configured
+                process.env.NODE_ENV = 'production';
+                const prodStart = await requestJson(baseUrl, '/auth/discord');
+                assert.strictEqual(prodStart.status, 302);
+                assert.strictEqual(prodStart.headers.location, '/login?error=oauth_not_configured');
+            } finally {
+                if (prevRedirectUriEnv === undefined) delete process.env.DISCORD_REDIRECT_URI;
+                else process.env.DISCORD_REDIRECT_URI = prevRedirectUriEnv;
+                if (prevNodeEnvOauth === undefined) delete process.env.NODE_ENV;
+                else process.env.NODE_ENV = prevNodeEnvOauth;
                 if (prevSecret === undefined) delete process.env.CLIENT_SECRET;
                 else process.env.CLIENT_SECRET = prevSecret;
             }

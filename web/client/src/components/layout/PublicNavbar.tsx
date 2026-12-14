@@ -43,14 +43,26 @@ export function PublicNavbar() {
               key={item.to}
               to={item.to}
               className={({ isActive }) =>
-                `rounded-full px-3 py-1.5 text-sm font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6] ${
+                `relative rounded-full px-3 py-1.5 text-sm font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6] ${
                   isActive
-                    ? 'bg-[#1A1720] text-[#F4F4F6] border border-[#26232F]'
-                    : 'text-[#A1A1B3] hover:bg-[#1A1720]/70 hover:text-[#F4F4F6]'
+                    ? 'text-[#F4F4F6]'
+                    : 'text-[#A1A1B3] hover:text-[#F4F4F6]'
                 }`
               }
             >
-              {item.label}
+              {({ isActive }) => (
+                <>
+                  {isActive ? (
+                    <motion.span
+                      layoutId="public-nav-active-pill"
+                      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                      className="absolute inset-0 rounded-full border border-[#26232F] bg-[#1A1720]"
+                      aria-hidden="true"
+                    />
+                  ) : null}
+                  <span className="relative z-10">{item.label}</span>
+                </>
+              )}
             </NavLink>
           ))}
         </nav>

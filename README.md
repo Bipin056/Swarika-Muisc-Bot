@@ -1,77 +1,234 @@
 <div align="center">
-  <img src="assets/banner.png" alt="Swarika Music Bot Banner" width="720" />
-  <h1>Swarika™ Discord Music Bot</h1>
-  <p><strong>A resilient Discord v14 music bot built on Lavalink v4 (Shoukaku), Discord Components V2 UI, multi-layer YouTube/Spotify/SoundCloud fallback, granular per-staff permissions, and global no-prefix grants.</strong></p>
 
-  <p>
-    <img src="https://img.shields.io/badge/node-%3E%3D22.12.0-339933?logo=node.js&logoColor=white" alt="Node.js >= 22.12.0" />
-    <img src="https://img.shields.io/badge/discord.js-v14.27-5865F2?logo=discord&logoColor=white" alt="discord.js v14" />
-    <img src="https://img.shields.io/badge/license-MIT-blue" alt="License: MIT" />
-    <img src="https://img.shields.io/badge/Lavalink%20%2F%20NodeLink-v4%20Compatible-orange" alt="Lavalink / NodeLink Compatible" />
-    <img src="https://img.shields.io/github/actions/workflow/status/Bipin056/Swarika-Muisc-Bot/ci.yml?label=CI" alt="CI Status" />
-    <img src="https://img.shields.io/github/last-commit/Bipin056/Swarika-Muisc-Bot" alt="Last Commit" />
-    <img src="https://img.shields.io/github/issues/Bipin056/Swarika-Muisc-Bot" alt="Issues" />
-    <img src="https://img.shields.io/github/stars/Bipin056/Swarika-Muisc-Bot" alt="Stars" />
-    <a href="https://discord.gg/HmF4ysfae4"><img src="https://img.shields.io/badge/Support-Discord-5865F2?logo=discord&logoColor=white" alt="Discord Support" /></a>
-  </p>
+# Swarika
+
+**High-fidelity Discord Music Bot & Obsidian Mastering Stage Web Platform**
+
+[![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22.12.0-10B981?style=flat-square&logo=node.js&logoColor=white)](https://nodejs.org/)
+[![discord.js](https://img.shields.io/badge/discord.js-v14.28.1-5865F2?style=flat-square&logo=discord&logoColor=white)](https://discord.js.org/)
+[![React](https://img.shields.io/badge/React-19.1-EC4899?style=flat-square&logo=react&logoColor=white)](https://react.dev/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-8B5CF6?style=flat-square)](LICENSE)
+
+[Features](#feature-showcase) • [Screenshots](#screenshots) • [Architecture](#architecture) • [Installation](#installation-guide) • [Discord OAuth2](#discord-oauth2-setup) • [Deployment](#deployment) • [Commands](#command-reference)
+
 </div>
 
 ---
 
-## Table of Contents
-1. [Overview & Highlights](#-overview--highlights)
-2. [Feature Matrix](#-feature-matrix)
-3. [Screenshots](#-screenshots)
-4. [Complete Command Reference](#-complete-command-reference)
-5. [Architecture & Folder Structure](#-architecture--folder-structure)
-6. [Requirements & Quick Start](#-requirements--quick-start)
-7. [Configuration Reference (.env)](#-configuration-reference-env)
-8. [Discord Developer Portal Setup](#-discord-developer-portal-setup)
-9. [Premium, No-Prefix & Staff Permissions](#-premium-no-prefix--staff-permissions)
-10. [Troubleshooting](#-troubleshooting)
-11. [FAQ, Roadmap, License & Credits](#-faq-roadmap-license--credits)
+## About Swarika
+
+**Swarika** is a production-ready Discord music bot and synchronized web control platform built on **Node.js**, **discord.js v14**, **Lavalink v4 (Shoukaku)**, **Express 5**, and **React 19 + TypeScript + Vite**.
+
+- **Lavalink v4 + Multi-Source Fallback**: Streams through Shoukaku Lavalink v4 nodes with automatic `@discordjs/voice` / `yt-dlp` fallback across YouTube, Spotify metadata, SoundCloud, and direct URLs.
+- **Instant First-Track Playlist Engine**: Extracts flat playlist metadata, resolves track #1 immediately, and preloads up to 2 upcoming tracks in the background with generation-token cancellation.
+- **Discord Components V2**: Interactive paginated `/queue` screen (5 tracks per page, stable track UIDs) and ephemeral per-track **Track Controls** (`Play Now`, `Move Up`, `Move Down`, `Move to Top`, `Remove`).
+- **Live SSE Web Platform**: Authenticated Customer Dashboard with real-time Server-Sent Events (`/api/guilds/:guildId/stream`) and automatic 3-error REST polling fallback, plus isolated Staff and Owner Operations portals.
 
 ---
 
-## ✨ Overview & Highlights
+## Feature Showcase
 
-- **Multi-Layer Audio Pipeline:** Primary playback via **Lavalink v4 (Shoukaku v4.3.0)** with `youtube-plugin` + `LavaSrc`, automatic failover to `ytmsearch:` / `scsearch:`, and legacy `@discordjs/voice` + `yt-dlp` (`bestaudio/best`) fallback when no node is reachable.
-- **Discord Components V2 UI:** Built with `ContainerBuilder`, `SectionBuilder`, `TextDisplayBuilder`, `SeparatorBuilder`, and interactive buttons/select menus via [ui/components.js](ui/components.js) and guarded by [utils/outgoingGuard.js](utils/outgoingGuard.js).
-- **Granular Staff & Owner Tooling:** Prefix-only (and team no-prefix) staff commands with permission groups, editable presets (`Helper`, `Moderator`, `Manager`), interactive `.staffpanel`, confirmation buttons on high-risk actions, and `.cmdaudit` completeness checks.
-- **23 Languages & Staff Web Dashboard:** Built-in i18n across 23 locales plus an Express OAuth2 website & login-gated Staff/Owner Operations Dashboard (`/dashboard`) in [web/server.js](web/server.js) with role-based permissions via [utils/access.js](utils/access.js).
+### Music Engine
+- **Instant Playback & Bounded Preload**: Track #1 starts immediately on playlist submission while background preparation stays bounded to 2 upcoming tracks (`concurrency = 1`).
+- **Queue & Playback Controls**: Play, Pause, Resume, Skip, Stop, Seek, Shuffle, Remove, Clear, Loop (`off` / `track` / `queue`), and Autoplay 3.0 affinity.
+- **DJ & 24/7 Persistence**: Guild-level DJ role enforcement, `24/7` voice channel persistence, default volume, and allowed/restricted channel rules.
+- **23 Languages & Custom Branding**: Localized responses across 23 language files and Server Premium custom bot profile branding.
+
+### Web Platform
+- **Public Website**: Animated Obsidian Mastering Stage experience (`/` Home, `/features`, `/commands`, `/docs`, `/status`, `/support`, `/team`, `/login`, `/privacy`, `/terms`) built with **Motion for React** (`motion/react`) and `MotionConfig reducedMotion="user"`.
+- **Team Directory (`/team`)**: Resolves live Discord avatars (including animated `a_` avatars) via `GET /api/team` with a 60-second server cache invalidated on `userUpdate` / `guildMemberUpdate`.
+- **Customer Dashboard (`/dashboard`)**: Overview, My Servers, Music Configuration (prefix, volume, announce channel, DJ mode/role, 24/7, language, allowed/restricted channels, default autoplay/loop), Live Playback Deck, Premium entitlements, Activity/Tickets, and Profile Settings.
+- **Staff Portal (`/staff`)**: Scoped `/api/staff/*` operations for No-Prefix grants, blacklists, user lookup, active player inspection, and team audit logs.
+- **Owner Operations Portal (`/owner`)**: Bot Owner-only telemetry (`/api/owner/telemetry`, `/api/owner/analytics`), Lavalink node diagnostics, guild inspection, and entitlement management.
+
+### Security
+- **Discord OAuth2**: Explicit `DISCORD_REDIRECT_URI` validation (safe local dev fallback; never trusts arbitrary `Host` headers), OAuth `state` CSRF cookie checks, and signed HTTP-only session cookies (`POST /auth/logout` clears sessions).
+- **Live Guild Authorization**: `canManageGuild()` validates Guild Owner, `ADMINISTRATOR`, or `MANAGE_GUILD` live against Discord and invalidates caches on `guildMemberUpdate`, `guildMemberRemove`, `guildUpdate`, `guildRoleCreate`, `guildRoleUpdate`, and `guildRoleDelete`.
+- **Strict Role Separation**: Customer, Staff (`/api/staff/*`), and Bot Owner (`/api/owner/*`) boundaries are enforced server-side.
+- **SSE Resource Limits**: Enforces 3 concurrent streams per user, 100 global active SSE connections, heartbeats, and idempotent cleanup on disconnect/shutdown.
 
 ---
 
-## 🚀 Feature Matrix
+## Screenshots
 
-| Category | Features |
+### Public Homepage
+![Swarika Public Homepage](docs/screenshots/homepage.png)
+
+### Commands Catalog
+![Swarika Commands Page](docs/screenshots/commands.png)
+
+### Team Directory
+![Swarika Team Page](docs/screenshots/team.png)
+
+### Customer Dashboard
+![Swarika Customer Dashboard](docs/screenshots/dashboard.png)
+
+### Live Playback Console (SSE)
+![Swarika Live Playback Interface](docs/screenshots/playback.png)
+
+### Staff Portal
+![Swarika Staff Operations Portal](docs/screenshots/staff-portal.png)
+
+### Owner Operations Portal
+![Swarika Owner Operations Portal](docs/screenshots/owner-portal.png)
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+    User["Discord User / Browser"]
+    DiscordGW["Discord Gateway & REST"]
+    Bot["Discord Bot Runtime\n(index.js • discord.js v14)"]
+    Lavalink["Lavalink v4 Node\n(Shoukaku 4.3.0)"]
+    VoiceFallback["Voice Fallback\n(@discordjs/voice + yt-dlp)"]
+    Web["Express 5 Web Server\n(web/server.js • OAuth2 • SSE)"]
+    Frontend["React 19 + Vite SPA\n(web/dist/)"]
+    DB[("JSON Persistence Managers\nPlatformDatabase • GuildSettings\nAuthorization • Team • Premium")]
+
+    User <--> DiscordGW
+    DiscordGW <--> Bot
+    Bot <--> Lavalink
+    Bot -. fallback .-> VoiceFallback
+    Bot <--> DB
+    User <-->|"HTTPS / OAuth2 / SSE"| Web
+    Web --> Frontend
+    Web <--> DB
+    Web <-->|"Live Player & Guild Cache"| Bot
+    Frontend -->|"Public / Dashboard / Staff / Owner"| Web
+```
+
+---
+
+## Technology Stack
+
+| Layer | Technologies & Verified Versions |
 |---|---|
-| **Playback** | YouTube, YouTube Music, Spotify metadata mirror, SoundCloud, Bandcamp, Twitch, Vimeo, HTTP direct links, playlists, 24/7 mode, smart autoplay, audio filters (`bassboost`, `nightcore`, `8d`, `vaporwave`, `karaoke`, `tremolo`), seek, replay, VC status with source emoji |
-| **Queue & Controls** | Paginated `/queue`, `/checkqueue` health check, `.queueinfo`, `.remove`, `.move`, `.jump`, `.clear`, `.history`, `/shuffle`, `/loop` (`off`/`track`/`queue`), interactive Now Playing buttons |
-| **Playlists & Favorites** | Saved user playlists (`/playlist`), liked tracks (`❤️` button), `/profile view` & `/profile reset` |
-| **Premium** | Server & user premium (`30m`–`lifetime`), 24/7 mode, custom branding (`.custom`), premium redeem codes (`.premium code` + `.redeem`), `.premium transfer`, `.premium stats` |
-| **No-Prefix System** | Team no-prefix with `.noprefix on/off`, global no-prefix grants (`.np add/remove/list/check/clear`), per-server & per-channel overrides, one-time expiry notices |
-| **Server Settings** | Custom prefix (`/settings prefix`), default volume, announce channel, DJ role (`/djrole`), DJ mode (`/djmode`), 23 languages (`/language`) |
-| **Staff & Owner Tools** | 41 team commands: `.shelp`, `.staff`, `.perms`, `.staffpanel`, `.np`, `.userinfo`, `.badge`, `.customer`, `.blacklist`, `.guilds`, `.guild`, `.guildplayers`, `.leaveguild`, `.musicstatus`, `.nodes`, `.forcestop`, `.forcestopall`, `.restartnode`, `.ytstatus`, `.toggle`, `.cooldown`, `.cmdlogs`, `.errors`, `.error`, `.audit`, `.dbstats`, `.diag`, `.cmdaudit`, `.announce`, `.owner` |
-| **Reliability** | Multi-node latency-based selection, 1-minute node health checks (DNS/TLS/502/auth), 30-minute `YouTubeHealth` degraded-mode switch to SoundCloud, 10-minute failed-video cache, `playerState.json` restore after restart |
-| **UI System** | Components V2 containers, `config/emojis.js` application emoji verification + unicode fallback, `OutgoingGuard` runtime sanitizer, `npm run lint:ui` |
-| **Languages (23)** | `ar`, `cs`, `da`, `de`, `en`, `es`, `fi`, `fr`, `hi`, `id`, `it`, `ja`, `ko`, `nl`, `no`, `pl`, `pt`, `ru`, `sv`, `th`, `tr`, `zh_CN`, `zh_TW` |
-| **Web Platform *(beta)*** | Express OAuth2 login, status API, store/dashboard views, signed cookies, CSRF & rate limiting |
+| **Runtime** | Node.js `>=22.12.0`, CommonJS backend |
+| **Discord & Audio** | `discord.js@^14.28.1`, `shoukaku@4.3.0`, `@discordjs/voice@^0.19.2`, `@snazzah/davey@^0.1.7`, `youtube-dl-exec@^3.1.20`, `ffmpeg-static@^5.2.0`, `prism-media@^1.3.5`, `spotify-web-api-node@^5.0.2`, `genius-lyrics@^4.4.7` |
+| **Web Backend** | `express@^5.2.1`, `cookie-parser@^1.4.7`, `axios@^1.22.0`, `dotenv@^18.0.10`, `node-json-db@^2.6.2` |
+| **Web Frontend** | `react@^19.1.0`, `react-dom@^19.1.0`, `react-router-dom@^7.6.0`, `typescript@^5.8.3`, `vite@^6.3.5`, `tailwindcss@^4.1.7`, `@tailwindcss/vite@^4.1.7`, `motion@^15.0.2`, `lucide-react@^0.511.0`, `@radix-ui/*` |
 
 ---
 
-## 📸 Screenshots
+## Installation Guide
 
-> Place screenshots in `assets/screenshots/` before publishing:
-> - `assets/screenshots/now-playing.png` — Now Playing Components V2 card
-> - `assets/screenshots/help.png` — `/help` interactive module menu
-> - `assets/screenshots/queue.png` — Paginated `/queue` screen
-> - `assets/screenshots/premium.png` — `/premium` status card
-> - `assets/screenshots/staff-panel.png` — `.staffpanel` permission selector
+### 1. Prerequisites
+- **Node.js** `>= 22.12.0`
+- **Java 17+** (required to run a local Lavalink v4 node)
+- **Git**
+
+### 2. Clone Repository
+```bash
+git clone https://github.com/Bipin056/Swarika-Muisc-Bot.git
+cd Swarika-Muisc-Bot
+```
+
+### 3. Install Backend & Frontend Dependencies
+```bash
+npm install
+npm install --prefix web/client
+```
+
+### 4. Configure Environment Variables
+```bash
+# Linux / macOS
+cp .env.example .env
+```
+```powershell
+# Windows PowerShell
+Copy-Item .env.example .env
+```
+Fill in your credentials in `.env` (never commit `.env`).
+
+### 5. Configure Lavalink (Optional Local Node)
+```bash
+npm run lavalink
+```
+Start your Lavalink server according to `application.yml` before starting the bot when using `AUDIO_BACKEND=lavalink`.
+
+### 6. Build Frontend & Deploy Slash Commands
+```bash
+npm run web:build
+npm run deploy
+```
+
+### 7. Start the Application
+```bash
+npm start
+```
+For sharded production launches:
+```bash
+npm run shard
+```
+
+### 8. Verify Installation
+```bash
+npm test
+node scripts/test_web_security.js
+node scripts/test_step8l_autodiscover.js
+npm run docs:check
+```
 
 ---
 
-## 📖 Complete Command Reference
+## Environment Configuration
+
+| Variable | Purpose | Status | Safe Example |
+|---|---|---|---|
+| `DISCORD_TOKEN` | Discord Bot token | Required | `your_discord_bot_token_here` |
+| `CLIENT_ID` | Discord Application / Client ID | Required | `123456789012345678` |
+| `CLIENT_SECRET` | Discord OAuth2 Client Secret (or `DISCORD_CLIENT_SECRET`) | Required for Web Login | `your_oauth2_client_secret` |
+| `DISCORD_REDIRECT_URI` | Exact Discord OAuth2 callback URL | Required in Production | `https://yourdomain.com/auth/callback` |
+| `SESSION_SECRET` | 32+ char hex secret for signing HTTP-only cookies | Required in Production | `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
+| `OWNER_ID` | Primary Bot Owner Discord User ID (`OWNER_IDS` / `BOT_OWNER_ID` supported) | Required | `123456789012345678` |
+| `PORT` | Web server port (`WEB_PORT` also supported) | Optional (default `3000`) | `3000` |
+| `NODE_ENV` | Runtime mode (`development` or `production`) | Recommended | `production` |
+| `USE_LEGACY_WEB` | Rollback toggle to serve legacy `web/views/` HTML | Optional (`false`) | `false` |
+| `LAVALINK_HOST` | Lavalink server hostname | Required for Lavalink | `127.0.0.1` |
+| `LAVALINK_PORT` | Lavalink server port | Required for Lavalink | `2333` |
+| `LAVALINK_PASSWORD` | Lavalink server password | Required for Lavalink | `changeme` |
+| `LAVALINK_SECURE` | Use TLS (`wss`) for Lavalink | Optional (`false`) | `false` |
+| `AUDIO_BACKEND` | Audio backend (`lavalink` or `legacy`) | Optional (`lavalink`) | `lavalink` |
+| `SPOTIFY_CLIENT_ID` | Spotify API client ID for metadata lookup | Optional | `""` |
+| `SPOTIFY_CLIENT_SECRET` | Spotify API client secret | Optional | `""` |
+| `DEFAULT_PREFIX` | Default guild command prefix | Optional (`.`) | `.` |
+| `SUPPORT_SERVER` | Official support Discord invite URL | Optional | `https://discord.gg/HmF4ysfae4` |
+
+---
+
+## Discord OAuth2 Setup
+
+1. Open the [Discord Developer Portal](https://discord.com/developers/applications) and select your application.
+2. Under **OAuth2 → General**, copy your **Client ID** (`CLIENT_ID`) and **Client Secret** (`CLIENT_SECRET`).
+3. Under **OAuth2 → General → Redirects**, register the exact callback URI(s):
+   - **Local Development**: `http://localhost:3000/auth/callback`
+   - **Production / VPS**: `https://yourdomain.com/auth/callback` (or `http://YOUR_HOST:PORT/auth/callback`)
+4. Set `DISCORD_REDIRECT_URI` in `.env` to match your registered production callback URL exactly.
+5. Required OAuth2 scopes requested by Swarika: `identify` and `guilds`.
+
+### Troubleshooting
+- **`Invalid OAuth2 redirect_uri`**: Verify `DISCORD_REDIRECT_URI` in `.env` matches the Discord Developer Portal Redirect URI character-for-character (protocol, host, port, and `/auth/callback` path).
+- **`oauth_not_configured`**: Ensure `CLIENT_SECRET` (or `DISCORD_CLIENT_SECRET`) is set, and in `NODE_ENV=production` ensure `DISCORD_REDIRECT_URI` is explicitly configured.
+
+---
+
+## Deployment
+
+1. Set `NODE_ENV=production`, a strong `SESSION_SECRET`, `CLIENT_SECRET`, `DISCORD_REDIRECT_URI`, and `PORT` in `.env`.
+2. Build the React frontend (`npm run web:build`) so Express serves `web/dist/`.
+3. If deploying behind **Nginx** with HTTPS, disable proxy buffering on `/api/guilds/` or globally so live SSE playback streams do not buffer:
+   ```nginx
+   proxy_buffering off;
+   proxy_cache off;
+   proxy_read_timeout 86400s;
+   ```
+4. **Instant Legacy Rollback**: Set `USE_LEGACY_WEB=true` in `.env` and restart the server to revert public routes to the legacy static HTML views in `web/views/` without altering bot runtime or APIs.
+
+---
+
+## Command Reference
 
 <!-- COMMANDS_TABLE_START -->
 > Auto-generated from `handlers/commandRegistry.js` (`86` total: `45` public, `41` team-only, `34` slash, `52` prefix-only). Full details in [docs/COMMANDS.md](docs/COMMANDS.md).
@@ -254,182 +411,3 @@
 
 </details>
 <!-- COMMANDS_TABLE_END -->
-
----
-
-## 🏗️ Architecture & Folder Structure
-
-```mermaid
-flowchart LR
-    U[Discord User / Team] -->|Slash / Prefix / No-Prefix| R[Command Router & Registry]
-    R -->|Public| P[MusicPlayer]
-    R -->|Team-Only| T[Team Commands & Access Engine]
-    P -->|Primary| L[Lavalink / NodeLink v4]
-    L -->|ytsearch / ytmsearch / scsearch| S[YouTube / LavaSrc / SoundCloud]
-    P -->|Fallback| Y[yt-dlp + FFmpeg / @discordjs/voice]
-    R --> DB[(database/*.json)]
-    W[Web Dashboard] --> DB
-```
-
-```text
-├── assets/               # Banner, logo & screenshot placeholders
-├── commands/             # 32 command files (30 public slash + shelp/staff markers)
-├── config/               # emojis.js & permissions.js (central rebranding & RBAC)
-├── database.example/     # Empty JSON database templates for fresh installs
-├── docs/                 # Auto-generated COMMANDS.md
-├── events/               # interactionCreate, buttonHandler, modalHandler, guildCreate
-├── handlers/             # commandRegistry.js, registerCommands.js, teamCommands.js
-├── languages/            # 23 JSON translation files
-├── prefix/               # Prefix & no-prefix message dispatcher
-├── scripts/              # Deploy, Lavalink setup, yt-dlp update, docs gen, lint & tests
-├── src/                  # Core MusicPlayer, LavalinkManager, YouTube, Spotify, Managers
-├── ui/                   # Components V2 builders (components.js, config.js, screens.js)
-├── utils/                # access.js, botState.js, npGrants.js, outgoingGuard.js, vcStatus.js
-└── web/                  # Express OAuth2 dashboard (beta)
-```
-
----
-
-## ⚡ Requirements & Quick Start
-
-### Prerequisites
-- **Node.js `>= 22.12.0`** (Node 24 LTS recommended)
-- **Java 21+** (required for Lavalink v4.2+ with DAVE) or **NodeLink** / Docker
-- **FFmpeg** (bundled via `ffmpeg-static`, or system `ffmpeg`)
-
-### Local Setup
-```bash
-git clone https://github.com/Bipin056/Swarika-Muisc-Bot.git
-cd swarika-music-bot
-npm ci
-cp .env.example .env
-# Edit .env with your DISCORD_TOKEN, CLIENT_ID, OWNER_ID, LAVALINK_* values
-npm run lavalink   # Checks Java 21, downloads Lavalink.jar, generates lavalink/application.yml, starts node
-npm run deploy     # Registers slash commands
-npm start          # Starts the bot
-```
-
-### Docker Compose
-```bash
-cp .env.example .env
-cp application.example.yml application.yml
-docker compose up -d --build
-```
-
-### Panel Hosting (Pterodactyl / VPS)
-1. Set startup command to `npm start` (Node 22+ egg).
-2. Upload `.env` (never commit it) or configure environment variables in the panel.
-3. Point `LAVALINK_HOST`, `LAVALINK_PORT`, and `LAVALINK_PASSWORD` to your Lavalink/NodeLink container.
-
----
-
-## ⚙️ Configuration Reference (`.env`)
-
-| Variable | Required | Default | Description |
-|---|---|---|---|
-| `DISCORD_TOKEN` | Yes | — | Discord Bot Token |
-| `CLIENT_ID` | Yes | — | Discord Application Client ID |
-| `GUILD_ID` | No | — | Guild ID for instant slash deployment (omit for global) |
-| `OFFICIAL_GUILD_ID` | No | — | Official support server guild ID |
-| `OWNER_ID` / `OWNER_IDS` | Yes | — | Bot Owner Discord user ID(s) |
-| `LAVALINK_HOST` | Yes | `127.0.0.1` | Primary Lavalink/NodeLink host |
-| `LAVALINK_PORT` | Yes | `2333` | Primary Lavalink port |
-| `LAVALINK_PASSWORD` | Yes | `changeme` | Lavalink server password |
-| `LAVALINK_SECURE` | No | `false` | Use `https`/`wss` (`true`/`false`) |
-| `LAVALINK_NODES` | No | — | JSON array of nodes for multi-node failover |
-| `AUDIO_BACKEND` | No | `lavalink` | `lavalink` or `legacy` |
-| `SPOTIFY_CLIENT_ID` / `SPOTIFY_CLIENT_SECRET` | No | — | Spotify API credentials for metadata resolution |
-| `YT_OAUTH_ENABLED` / `YT_OAUTH_REFRESH_TOKEN` | No | `false` | YouTube plugin OAuth (use a **throwaway** Google account) |
-| `YT_PO_TOKEN` / `YT_VISITOR_DATA` | No | — | YouTube `poToken` & `visitorData` for SABR bypass |
-| `YT_COOKIES_PATH` | No | — | Path to Netscape `cookies.txt` for `yt-dlp` fallback |
-| `YTDLP_AUTO_UPDATE` | No | `true` | Auto-update bundled `yt-dlp` on startup |
-| `DEFAULT_PREFIX` | No | `.` | Default command prefix for new servers |
-| `STATUS` / `EMBED_COLOR` / `SUPPORT_SERVER` / `WEBSITE` | No | — | Bot presence, theme color, support & web links |
-| `FREE_VC_IDLE_TIMEOUT` / `EMPTY_VC_GRACE_PERIOD` | No | `180000` / `7000` | Voice idle & empty-VC grace timers (ms) |
-| `VC_STATUS_USE_CUSTOM_EMOJI` | No | `true` | Use application source emojis in VC status |
-| `ERROR_WEBHOOK_URL` / `TEAM_LOG_WEBHOOK_URL` | No | — | Discord webhook URLs for error & staff audit logs |
-| `SESSION_SECRET` | Prod | — | Required in `NODE_ENV=production` for signed web dashboard cookies |
-| `CLIENT_SECRET` / `DISCORD_CLIENT_SECRET` | OAuth | — | Discord Application Client Secret for `/dashboard` OAuth2 login |
-| `PORT` / `WEB_PORT` / `NODE_ENV` / `LOG_LEVEL` | No | `3000` / `development` / `info` | Web server port, environment, and logger level |
-
----
-
-## 🛠️ Discord Developer Portal Setup
-
-1. Create an application at the [Discord Developer Portal](https://discord.com/developers/applications) and add a Bot.
-2. Enable **Privileged Gateway Intents**:
-   - **Message Content Intent** (required for prefix commands and no-prefix mode)
-   - **Server Members Intent** (optional; used for staff/member lookups)
-   - Required standard intents: `Guilds`, `GuildVoiceStates`, `GuildMessages`.
-3. **Staff & Owner Web Dashboard OAuth2 (`/dashboard`)**:
-   - Under **OAuth2 → General**, copy your **Client ID** (`CLIENT_ID`) and **Client Secret** (`CLIENT_SECRET` or `DISCORD_CLIENT_SECRET`).
-   - Under **OAuth2 → Redirects**, add `http://localhost:3000/auth/callback` (or your configured `PORT`, e.g. `http://localhost:19818/auth/callback`).
-   - `/dashboard` stays hidden behind Discord login and enforces `utils/access.js` (`isTeam` + per-group `canUse`) on every `/api/staff/*` route.
-4. **Invite URL** (`bot` + `applications.commands` scopes):
-   ```text
-   https://discord.com/oauth2/authorize?client_id=YOUR_CLIENT_ID&permissions=3148800&scope=bot%20applications.commands
-   ```
-4. **Application Emojis:** Upload `link`, `loading` (animated), `youtube`, and `spotify` emojis under *Application → Emojis* (or via `scripts/upload-emojis.js`), then update the IDs in [config/emojis.js](config/emojis.js).
-5. **Spotify Credentials:** Create an app in the Spotify Developer Dashboard (note that Spotify's 2026 developer rules apply; Spotify tracks are metadata-matched to YouTube Music / SoundCloud).
-6. **Legal URLs:** Set your **Privacy Policy URL** and **Terms of Service URL** in the Developer Portal to your hosted `PRIVACY.md` and `TERMS.md` pages.
-
----
-
-## 🛡️ Premium, No-Prefix & Staff Permissions
-
-- **Staff Presets** ([config/permissions.js](config/permissions.js)): `Helper` (`staff_view`, `logs_view`, `musicstatus`), `Moderator` (`+ blacklist_manage`, `forcestop`), `Manager` (`+ premium_manage`, `guilds`, `guild`).
-- **Owner Controls:** `.staff add @user [preset]`, `.perms grant|revoke|preset`, and `.staffpanel @user` (interactive Components V2 group selector).
-- **Global No-Prefix:** `.np add @user [duration]` grants public-command no-prefix across all servers; `.np remove` revokes instantly.
-- **Premium:** `.premium add`, `.premium code create`, and public `.redeem <code>` (codes stored as SHA-256 hashes).
-
----
-
-## 🔀 Sharding (`npm run shard`)
-
-Swarika supports multi-shard scaling out of the box via [shard.js](shard.js) (`discord.js` `ShardingManager`):
-
-- **When to use it:** Recommended once your bot reaches **~2,000+ guilds** (Discord requires sharding at 2,500 guilds) or when distributing voice/audio load across multiple processes.
-- **How to start:**
-  ```powershell
-  npm run shard
-  ```
-- **Configuration (`.env`):**
-  - `SHARD_COUNT=auto` — Automatically calculates optimal shard count from Discord, or set a specific integer (e.g. `2`, `4`).
-  - `SHARD_MODE=process` — Spawn shards as isolated OS processes (`process`, recommended) or `worker` threads.
-  - `SHARD_RESPAWN=true` — Automatically restarts crashed shards.
-  - `SHARDS_PER_CLUSTER=2` & `SHARD_SPAWN_TIMEOUT=30000` — Controls cluster grouping and spawn timeout in milliseconds.
-- **Full guide:** See [SHARDING.md](SHARDING.md) for architecture details and cluster tips.
-
----
-
-## 🔧 Troubleshooting
-
-| Issue | Cause & Fix |
-|---|---|
-| **Slash commands not showing** | Run `npm run deploy` and verify `CLIENT_ID` + `DISCORD_TOKEN` match. Set `GUILD_ID` for instant guild sync. |
-| **YouTube `"Requested format is not available"` / login error** | Run `npm run postinstall` to update `yt-dlp`, ensure Node 22+ is available for JS runtime, or configure `YT_PO_TOKEN` / `YT_OAUTH_REFRESH_TOKEN` (throwaway account). |
-| **Lavalink HTTP 502** | Remote node is down behind a reverse proxy. Run a local node with `npm run lavalink` or add healthy nodes in `LAVALINK_NODES`. |
-| **Emojis showing as `:name:`** | Upload the 4 application emojis to your Discord Application and update their IDs in [config/emojis.js](config/emojis.js). |
-| **Components V2 errors** | Run `npm run lint:ui` to catch `EmbedBuilder`, raw emoji IDs, or shortcodes before deploying. |
-| **Voice / DAVE issues** | Ensure Lavalink v4.2+ on Java 21+ is used; legacy fallback uses `@discordjs/voice` + `@snazzah/davey`. |
-
----
-
-## ❓ FAQ, Roadmap, License & Credits
-
-### FAQ
-- **Does the bot record voice or read chat?** No. Voice audio is never recorded, and message content is only checked to match commands.
-- **Can I host this without Lavalink?** Yes—if Lavalink is offline, it automatically falls back to `yt-dlp` + FFmpeg, though Lavalink v4.2+ is strongly recommended for production.
-
-### Roadmap
-- [x] Lavalink v4 multi-node failover & 1-minute health monitoring
-- [x] Discord Components V2 UI & `OutgoingGuard`
-- [x] Granular per-staff permissions & global no-prefix grants
-- [ ] Web dashboard full Components V2 parity *(beta)*
-- [ ] Automated Lavalink metrics Prometheus exporter
-
-### Community, Legal & License
-- **License:** [MIT License](LICENSE)
-- **Privacy & Terms:** [PRIVACY.md](PRIVACY.md) • [TERMS.md](TERMS.md)
-- **Contributing & Support:** [CONTRIBUTING.md](CONTRIBUTING.md) • [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) • [SECURITY.md](SECURITY.md) • [SUPPORT.md](SUPPORT.md) • [CHANGELOG.md](CHANGELOG.md)
-- **Credits:** Built with [discord.js](https://discord.js.org/), [Shoukaku](https://github.com/shipgirlproject/Shoukaku), [Lavalink](https://github.com/lavalink-devs/Lavalink), [youtube-source](https://github.com/lavalink-devs/youtube-source), [LavaSrc](https://github.com/topi314/LavaSrc), and [yt-dlp](https://github.com/yt-dlp/yt-dlp). See [NOTICE](NOTICE) and [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).

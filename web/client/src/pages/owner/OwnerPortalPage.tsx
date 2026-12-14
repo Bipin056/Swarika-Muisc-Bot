@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { RefreshCw, Search } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
+import { EASE_SMOOTH, fadeUpItem, staggerContainer } from '@/lib/motion';
 import { DashboardShell, type ShellNavItem } from '@/components/layout/DashboardShell';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -180,17 +182,23 @@ export default function OwnerPortalPage() {
           </Button>
         </div>
 
-        {notice ? (
-          <div
-            className={`rounded-md border px-4 py-3 text-sm ${
-              notice.type === 'ok'
-                ? 'border-[#10B981]/40 bg-[#10B981]/10 text-[#6EE7B7]'
-                : 'border-[#EF4444]/40 bg-[#EF4444]/10 text-[#FCA5A5]'
-            }`}
-          >
-            {notice.msg}
-          </div>
-        ) : null}
+        <AnimatePresence>
+          {notice ? (
+            <motion.div
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.2, ease: EASE_SMOOTH }}
+              className={`rounded-md border px-4 py-3 text-sm ${
+                notice.type === 'ok'
+                  ? 'border-[#10B981]/40 bg-[#10B981]/10 text-[#6EE7B7]'
+                  : 'border-[#EF4444]/40 bg-[#EF4444]/10 text-[#FCA5A5]'
+              }`}
+            >
+              {notice.msg}
+            </motion.div>
+          ) : null}
+        </AnimatePresence>
 
         {loading && !telemetry ? (
           <StateLoading label="Loading owner telemetry..." />
@@ -198,46 +206,74 @@ export default function OwnerPortalPage() {
           <StateError title="Owner Telemetry Error" message={error} onRetry={() => void loadOwnerData()} />
         ) : telemetry ? (
           activeTab === 'bot' ? (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              <Card>
-                <CardContent className="p-5">
-                  <div className="text-xs text-[#717182]">Bot Connection</div>
-                  <div className="mt-2">
-                    <StatusBadge status={telemetry.bot.ready ? 'operational' : 'offline'} label={telemetry.bot.ready ? 'Connected' : 'Offline'} />
-                  </div>
-                  <div className="mt-2 font-mono text-xs text-[#A1A1B3]">Tag: {telemetry.bot.tag || 'N/A'}</div>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className="p-5">
-                  <div className="text-xs text-[#717182]">Gateway Latency &amp; Shards</div>
-                  <div className="mt-2 font-mono text-2xl font-semibold text-[#F4F4F6] tabular-nums">
-                    {telemetry.bot.pingMs >= 0 ? `${telemetry.bot.pingMs}ms` : 'N/A'}
-                  </div>
-                  <div className="mt-1 font-mono text-xs text-[#A1A1B3]">Shards: {telemetry.bot.shardCount}</div>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className="p-5">
-                  <div className="text-xs text-[#717182]">Guilds &amp; Players</div>
-                  <div className="mt-2 font-mono text-2xl font-semibold text-[#F4F4F6] tabular-nums">
-                    {telemetry.bot.guildsCount.toLocaleString()}
-                  </div>
-                  <div className="mt-1 font-mono text-xs text-[#A1A1B3]">
-                    Active Players: {telemetry.bot.activePlayersCount}
-                  </div>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className="p-5">
-                  <div className="text-xs text-[#717182]">Process Uptime &amp; RSS</div>
-                  <div className="mt-2 font-mono text-xl font-semibold text-[#F4F4F6] tabular-nums">
-                    {telemetry.bot.uptimeSec}s
-                  </div>
-                  <div className="mt-1 font-mono text-xs text-[#A1A1B3]">RSS: {telemetry.bot.memoryRssMb} MB</div>
-                </CardContent>
-              </Card>
-            </div>
+            <motion.div
+              variants={staggerContainer(0.05, 0.02)}
+              initial="hidden"
+              animate="visible"
+              className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
+            >
+              <motion.div variants={fadeUpItem}>
+                <Card className="h-full transition-colors hover:border-[#8B5CF6]/40">
+                  <CardContent className="p-5">
+                    <div className="text-xs text-[#717182]">Bot Connection</div>
+                    <div className="mt-2">
+                      <StatusBadge status={telemetry.bot.ready ? 'operational' : 'offline'} label={telemetry.bot.ready ? 'Connected' : 'Offline'} />
+                    </div>
+                    <div className="mt-2 font-mono text-xs text-[#A1A1B3]">Tag: {telemetry.bot.tag || 'N/A'}</div>
+                  </CardContent>
+                </Card>
+              </motion.div>
+              <motion.div variants={fadeUpItem}>
+                <Card className="h-full transition-colors hover:border-[#8B5CF6]/40">
+                  <CardContent className="p-5">
+                    <div className="text-xs text-[#717182]">Gateway Latency &amp; Shards</div>
+                    <motion.div
+                      key={telemetry.bot.pingMs}
+                      initial={{ opacity: 0.5 }}
+                      animate={{ opacity: 1 }}
+                      className="mt-2 font-mono text-2xl font-semibold text-[#F4F4F6] tabular-nums"
+                    >
+                      {telemetry.bot.pingMs >= 0 ? `${telemetry.bot.pingMs}ms` : 'N/A'}
+                    </motion.div>
+                    <div className="mt-1 font-mono text-xs text-[#A1A1B3]">Shards: {telemetry.bot.shardCount}</div>
+                  </CardContent>
+                </Card>
+              </motion.div>
+              <motion.div variants={fadeUpItem}>
+                <Card className="h-full transition-colors hover:border-[#8B5CF6]/40">
+                  <CardContent className="p-5">
+                    <div className="text-xs text-[#717182]">Guilds &amp; Players</div>
+                    <motion.div
+                      key={telemetry.bot.guildsCount}
+                      initial={{ opacity: 0.5 }}
+                      animate={{ opacity: 1 }}
+                      className="mt-2 font-mono text-2xl font-semibold text-[#F4F4F6] tabular-nums"
+                    >
+                      {telemetry.bot.guildsCount.toLocaleString()}
+                    </motion.div>
+                    <div className="mt-1 font-mono text-xs text-[#A1A1B3]">
+                      Active Players: {telemetry.bot.activePlayersCount}
+                    </div>
+                  </CardContent>
+                </Card>
+              </motion.div>
+              <motion.div variants={fadeUpItem}>
+                <Card className="h-full transition-colors hover:border-[#8B5CF6]/40">
+                  <CardContent className="p-5">
+                    <div className="text-xs text-[#717182]">Process Uptime &amp; RSS</div>
+                    <motion.div
+                      key={telemetry.bot.uptimeSec}
+                      initial={{ opacity: 0.5 }}
+                      animate={{ opacity: 1 }}
+                      className="mt-2 font-mono text-xl font-semibold text-[#F4F4F6] tabular-nums"
+                    >
+                      {telemetry.bot.uptimeSec}s
+                    </motion.div>
+                    <div className="mt-1 font-mono text-xs text-[#A1A1B3]">RSS: {telemetry.bot.memoryRssMb} MB</div>
+                  </CardContent>
+                </Card>
+              </motion.div>
+            </motion.div>
           ) : activeTab === 'audio' ? (
             <div className="space-y-4">
               <Card>

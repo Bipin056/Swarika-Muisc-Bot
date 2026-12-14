@@ -1,156 +1,145 @@
 import { useCallback, useEffect, useState } from 'react';
-import { motion } from 'motion/react';
-import { Shield, Users } from 'lucide-react';
+import { Code2, Crown, RefreshCw, Users } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 import { Badge } from '@/components/ui/badge';
-import { Card, CardContent } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { AudioEqualizer } from '@/components/domain/AudioEqualizer';
 import { StateEmpty, StateError, StateLoading } from '@/components/domain/StateViews';
-
-interface TeamMember {
-  id: string;
-  username?: string;
-  globalName?: string;
-  displayName?: string;
-  avatar?: string | null;
-  role?: string;
-  title?: string;
-  badge?: string;
-}
-
-const EASE = [0.16, 1, 0.3, 1] as const;
+import { TeamMemberCard, type TeamMemberRecord } from '@/components/domain/TeamMemberCard';
 
 export default function TeamPage() {
-  const [team, setTeam] = useState<TeamMember[]>([]);
+  const [team, setTeam] = useState<TeamMemberRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const loadTeam = useCallback(async () => {
-    setLoading(true);
+  const loadTeam = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     setError(null);
     try {
-      const res = await apiFetch<{ team?: TeamMember[] }>('/api/team');
+      const res = await apiFetch<{ team?: TeamMemberRecord[] }>('/api/team');
       setTeam(Array.isArray(res.team) ? res.team : []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load team directory.');
+      if (!silent) {
+        setError(err instanceof Error ? err.message : 'Failed to load team directory.');
+      }
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, []);
 
+  // Fetch on mount + revalidate every 60s ONLY while tab is visible
   useEffect(() => {
-    void loadTeam();
+    void loadTeam(false);
+
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void loadTeam(true);
+      }
+    }, 60000);
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        void loadTeam(true);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
   }, [loadTeam]);
 
-  const isOwnerRole = (m: TeamMember) => {
-    const label = `${m.role || ''} ${m.title || ''} ${m.badge || ''}`.toLowerCase();
-    return label.includes('owner') || label.includes('founder') || label.includes('lead');
-  };
-
-  const leadership = team.filter(isOwnerRole);
-  const operations = team.filter((m) => !isOwnerRole(m));
-
-  const renderMemberCard = (member: TeamMember, featured: boolean, index: number) => {
-    const name = member.displayName || member.globalName || member.username || member.id;
-    return (
-      <motion.div
-        key={member.id}
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.35, delay: index * 0.05, ease: EASE }}
-        whileHover={{ y: -2 }}
-      >
-        <Card
-          className={`h-full transition-colors ${
-            featured
-              ? 'border-[#EC4899]/40 bg-[#121117] hover:border-[#EC4899]/70'
-              : 'border-[#26232F] bg-[#121117] hover:border-[#3A3548]'
-          }`}
-        >
-          <CardContent className="flex items-center gap-4 p-5">
-            {member.avatar ? (
-              <img
-                src={member.avatar}
-                alt={name}
-                className={`h-14 w-14 shrink-0 rounded-full object-cover border-2 ${
-                  featured ? 'border-[#EC4899]/70' : 'border-[#8B5CF6]/40'
-                }`}
-              />
-            ) : (
-              <div
-                className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-full border-2 bg-[#1A1720] font-mono text-xs text-[#F4F4F6] ${
-                  featured ? 'border-[#EC4899]/70' : 'border-[#26232F]'
-                }`}
-              >
-                {name.slice(0, 2).toUpperCase()}
-              </div>
-            )}
-            <div className="min-w-0">
-              <div className="truncate font-display text-base font-semibold text-[#F4F4F6]">
-                {name}
-              </div>
-              <div className="mt-1 flex flex-wrap items-center gap-2">
-                <Badge variant={featured ? 'accent' : 'default'}>
-                  {member.role || member.title || 'Team'}
-                </Badge>
-                {member.badge ? (
-                  <span className="font-mono text-[11px] text-[#717182]">{member.badge}</span>
-                ) : null}
-              </div>
-              <div className="mt-1.5 truncate font-mono text-[11px] text-[#717182]">
-                {member.id}
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </motion.div>
-    );
-  };
+  const founders = team.filter(
+    (m) => m.category === 'founder' || (m.role || '').toLowerCase().includes('founder')
+  );
+  const engineering = team.filter(
+    (m) =>
+      !founders.includes(m) &&
+      (m.category === 'engineering' || (m.role || '').toLowerCase().includes('developer'))
+  );
+  const operations = team.filter((m) => !founders.includes(m) && !engineering.includes(m));
 
   return (
-    <div className="space-y-12">
-      <div className="mx-auto max-w-3xl space-y-3 text-center">
-        <Badge variant="accent" className="rounded-full">Operations &amp; Engineering</Badge>
+    <div className="space-y-14">
+      {/* A. Team Introduction */}
+      <section className="mx-auto max-w-3xl space-y-4 text-center">
+        <div className="flex items-center justify-center gap-3">
+          <Badge variant="accent" className="rounded-full">
+            Verified Discord Directory
+          </Badge>
+          <AudioEqualizer active />
+        </div>
         <h1 className="font-display text-3xl font-semibold text-[#F4F4F6] sm:text-5xl">
           The Team Behind Swarika
         </h1>
         <p className="text-sm leading-relaxed text-[#A1A1B3] sm:text-base">
-          Verified owners, developers, and staff members loaded directly from Swarika&apos;s live
+          Real Discord identities, avatars, and responsibilities resolved live from Swarika&apos;s
           team directory.
         </p>
-      </div>
+        <div className="pt-1">
+          <Button variant="secondary" size="sm" className="rounded-full" onClick={() => void loadTeam(false)} disabled={loading}>
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+            Refresh Profiles
+          </Button>
+        </div>
+      </section>
 
-      {loading ? (
-        <StateLoading label="Loading live team directory..." />
+      {loading && team.length === 0 ? (
+        <StateLoading label="Resolving live Discord team profiles..." />
       ) : error ? (
-        <StateError title="Unable to load team" message={error} onRetry={() => void loadTeam()} />
+        <StateError title="Unable to load team" message={error} onRetry={() => void loadTeam(false)} />
       ) : team.length === 0 ? (
         <StateEmpty title="No team members listed" description="Team roster is currently empty." />
       ) : (
-        <div className="space-y-10">
-          {leadership.length > 0 ? (
-            <section className="space-y-4">
-              <div className="flex items-center gap-2 border-b border-[#26232F] pb-3">
-                <Shield className="h-4 w-4 text-[#EC4899]" aria-hidden="true" />
+        <div className="space-y-12">
+          {/* B. Founder & Core Ownership */}
+          {founders.length > 0 ? (
+            <section className="space-y-5">
+              <div className="flex items-center gap-2.5 border-b border-[#26232F] pb-3">
+                <Crown className="h-4 w-4 text-[#EC4899]" aria-hidden="true" />
                 <h2 className="font-display text-lg font-semibold text-[#F4F4F6]">
-                  Core Ownership &amp; Engineering
+                  Founder &amp; Core Ownership
                 </h2>
               </div>
-              <div className="grid gap-4 md:grid-cols-2">
-                {leadership.map((m, idx) => renderMemberCard(m, true, idx))}
+              <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+                {founders.map((m, idx) => (
+                  <TeamMemberCard key={m.discordId || m.name || idx} member={m} featured index={idx} />
+                ))}
               </div>
             </section>
           ) : null}
 
+          {/* C. Engineering & Development */}
+          {engineering.length > 0 ? (
+            <section className="space-y-5">
+              <div className="flex items-center gap-2.5 border-b border-[#26232F] pb-3">
+                <Code2 className="h-4 w-4 text-[#8B5CF6]" aria-hidden="true" />
+                <h2 className="font-display text-lg font-semibold text-[#F4F4F6]">
+                  Engineering &amp; Development
+                </h2>
+              </div>
+              <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+                {engineering.map((m, idx) => (
+                  <TeamMemberCard key={m.discordId || m.name || idx} member={m} index={idx} />
+                ))}
+              </div>
+            </section>
+          ) : null}
+
+          {/* D. Staff & Community Operations */}
           {operations.length > 0 ? (
-            <section className="space-y-4">
-              <div className="flex items-center gap-2 border-b border-[#26232F] pb-3">
-                <Users className="h-4 w-4 text-[#8B5CF6]" aria-hidden="true" />
+            <section className="space-y-5">
+              <div className="flex items-center gap-2.5 border-b border-[#26232F] pb-3">
+                <Users className="h-4 w-4 text-[#10B981]" aria-hidden="true" />
                 <h2 className="font-display text-lg font-semibold text-[#F4F4F6]">
                   Staff &amp; Community Operations
                 </h2>
               </div>
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {operations.map((m, idx) => renderMemberCard(m, false, idx))}
+              <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+                {operations.map((m, idx) => (
+                  <TeamMemberCard key={m.discordId || m.name || idx} member={m} index={idx} />
+                ))}
               </div>
             </section>
           ) : null}

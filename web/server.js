@@ -73,7 +73,11 @@ class WebServer {
                     }
                 }
             };
-            client.on('guildMemberUpdate', (_oldM, newM) => invalidate(newM?.guild?.id, newM?.id));
+            client.on('guildMemberUpdate', (_oldM, newM) => {
+                invalidate(newM?.guild?.id, newM?.id);
+                teamManager.invalidateCache(newM?.id);
+            });
+            client.on('userUpdate', (_oldU, newU) => teamManager.invalidateCache(newU?.id));
             client.on('guildMemberRemove', (m) => invalidate(m?.guild?.id, m?.id));
             client.on('guildUpdate', (_oldG, newG) => invalidate(newG?.id));
             client.on('guildRoleCreate', (role) => invalidate(role?.guild?.id));
@@ -307,11 +311,15 @@ class WebServer {
         // =====================================================================
         this.app.get('/auth/discord', (req, res) => {
             const clientId = process.env.CLIENT_ID || config.discord?.clientId || 'YOUR_CLIENT_ID';
+            const redirectUriRaw = this.getOAuthRedirectUri();
+            if (!redirectUriRaw) {
+                console.error(chalk.red('[OAuth] DISCORD_REDIRECT_URI is required in production.'));
+                return res.redirect(this.shouldServeSpa() ? '/login?error=oauth_not_configured' : '/?error=oauth_not_configured');
+            }
             const state = crypto.randomBytes(16).toString('hex');
             res.cookie('oauth_state', state, { maxAge: 10 * 60 * 1000, httpOnly: true, sameSite: 'lax' });
-            
-            const protocol = req.headers['x-forwarded-proto'] || req.protocol || 'http';
-            const redirectUri = encodeURIComponent(`${protocol}://${req.headers.host}/auth/callback`);
+
+            const redirectUri = encodeURIComponent(redirectUriRaw);
             const oauthUrl = `https://discord.com/oauth2/authorize?client_id=${clientId}&response_type=code&redirect_uri=${redirectUri}&scope=identify%20guilds&state=${state}`;
             res.redirect(oauthUrl);
         });
@@ -331,12 +339,12 @@ class WebServer {
             try {
                 const clientId = process.env.CLIENT_ID || config.discord?.clientId || 'YOUR_CLIENT_ID';
                 const clientSecret = process.env.CLIENT_SECRET || process.env.DISCORD_CLIENT_SECRET;
-                const protocol = req.headers['x-forwarded-proto'] || req.protocol || 'http';
-                const redirectUri = `${protocol}://${req.headers.host}/auth/callback`;
+                const redirectUri = this.getOAuthRedirectUri();
 
-                // Require configured Discord OAuth2 client secret
-                if (!clientSecret) {
-                    console.error(chalk.red('[OAuth] CLIENT_SECRET / DISCORD_CLIENT_SECRET is not configured.'));
+                // Require configured Discord OAuth2 client secret and redirect URI
+                if (!clientSecret || !redirectUri) {
+                    if (!clientSecret) console.error(chalk.red('[OAuth] CLIENT_SECRET / DISCORD_CLIENT_SECRET is not configured.'));
+                    if (!redirectUri) console.error(chalk.red('[OAuth] DISCORD_REDIRECT_URI is required in production.'));
                     return res.redirect(oauthErrorRedirect('oauth_not_configured'));
                 }
 
@@ -1541,6 +1549,28 @@ class WebServer {
             }
             return res.sendFile(distIndex);
         });
+    }
+
+    getOAuthRedirectUri() {
+        const explicit = String(process.env.DISCORD_REDIRECT_URI || '').trim();
+        if (explicit) {
+            try {
+                const parsed = new URL(explicit);
+                if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+                    return parsed.toString();
+                }
+            } catch {
+                return null;
+            }
+            return null;
+        }
+        if (process.env.NODE_ENV === 'production') {
+            return null;
+        }
+        const addr = this.server && typeof this.server.address === 'function' ? this.server.address() : null;
+        const boundPort = addr && typeof addr === 'object' && addr.port ? addr.port : null;
+        const localPort = boundPort || Number(process.env.PORT || process.env.WEB_PORT || this.port) || 3000;
+        return `http://localhost:${localPort}/auth/callback`;
     }
 
     start(customPort = null) {

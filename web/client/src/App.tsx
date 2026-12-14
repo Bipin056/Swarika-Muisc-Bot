@@ -1,6 +1,7 @@
 import { Suspense, lazy } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { MotionConfig } from 'motion/react';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { AnimatePresence, MotionConfig, motion } from 'motion/react';
+import { pageVariants } from '@/lib/motion';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { AuthProvider } from '@/context/AuthContext';
 import { AnnouncementBar } from '@/components/layout/AnnouncementBar';
@@ -24,12 +25,25 @@ const StaffPortalPage = lazy(() => import('@/pages/staff/StaffPortalPage'));
 const OwnerPortalPage = lazy(() => import('@/pages/owner/OwnerPortalPage'));
 
 function PublicFrame({ children }: { children: React.ReactNode }) {
+  const location = useLocation();
   return (
     <div className="swarika-hero-wash flex min-h-screen flex-col text-[#F4F4F6]">
       <AnnouncementBar />
       <PublicNavbar />
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-10 sm:px-6 lg:px-8">
-        <Suspense fallback={<StateLoading label="Loading page..." />}>{children}</Suspense>
+        <Suspense fallback={<StateLoading label="Loading page..." />}>
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={location.pathname}
+              variants={pageVariants}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+            >
+              {children}
+            </motion.div>
+          </AnimatePresence>
+        </Suspense>
       </main>
       <Footer />
     </div>

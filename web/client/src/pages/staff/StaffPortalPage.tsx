@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { RefreshCw } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
+import { EASE_SMOOTH, tabContentVariants } from '@/lib/motion';
 import { DashboardShell, type ShellNavItem } from '@/components/layout/DashboardShell';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -237,24 +239,30 @@ export default function StaffPortalPage() {
           </Button>
         </div>
 
-        {notice ? (
-          <div
-            className={`rounded-md border px-4 py-3 text-sm ${
-              notice.type === 'ok'
-                ? 'border-[#10B981]/40 bg-[#10B981]/10 text-[#6EE7B7]'
-                : 'border-[#EF4444]/40 bg-[#EF4444]/10 text-[#FCA5A5]'
-            }`}
-          >
-            {notice.msg}
-          </div>
-        ) : null}
+        <AnimatePresence>
+          {notice ? (
+            <motion.div
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.2, ease: EASE_SMOOTH }}
+              className={`rounded-md border px-4 py-3 text-sm ${
+                notice.type === 'ok'
+                  ? 'border-[#10B981]/40 bg-[#10B981]/10 text-[#6EE7B7]'
+                  : 'border-[#EF4444]/40 bg-[#EF4444]/10 text-[#FCA5A5]'
+              }`}
+            >
+              {notice.msg}
+            </motion.div>
+          ) : null}
+        </AnimatePresence>
 
         {loading && !overview ? (
           <StateLoading label="Loading staff overview..." />
         ) : error ? (
           <StateError title="Staff Portal Error" message={error} onRetry={() => void loadBase()} />
         ) : activeTab === 'overview' && overview ? (
-          <div className="space-y-6">
+          <motion.div variants={tabContentVariants} initial="initial" animate="animate" className="space-y-6">
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <Card>
                 <CardContent className="p-5">
@@ -312,7 +320,7 @@ export default function StaffPortalPage() {
                 )}
               </CardContent>
             </Card>
-          </div>
+          </motion.div>
         ) : activeTab === 'noprefix' ? (
           !hasGroup('np_manage') ? (
             <StateError title="Permission Required" message="Your staff role does not include np_manage." />
