@@ -101,7 +101,7 @@ class PremiumManager {
     sanitizeRecord(raw = {}, guildId = '') {
         return {
             guildId: String(guildId || raw.guildId || ''),
-            guildName: raw.guildName || 'Unknown Server',
+            guildName: raw.guildName && raw.guildName !== 'Unknown Server' ? raw.guildName : null,
             premium: Boolean(raw.premium),
             plan: raw.plan || (raw.expiresAt ? 'timed' : 'permanent'),
             grantedAt: Number(raw.grantedAt) || Date.now(),
@@ -237,19 +237,33 @@ class PremiumManager {
      * @returns {number|null} Milliseconds duration or null for permanent
      */
     parseDuration(durationStr) {
-        if (!durationStr || durationStr === 'permanent' || durationStr === 'perm' || durationStr === 'forever') {
+        if (!durationStr) return null;
+        const clean = String(durationStr).toLowerCase().trim();
+        if (['lifetime', 'permanent', 'perm', 'forever'].includes(clean)) {
             return null;
         }
 
-        const str = String(durationStr).toLowerCase().trim();
-        const match = str.match(/^(\d+)\s*(d|day|days|w|week|weeks|m|month|months|y|year|years|h|hour|hours)?$/);
+        const ext = this.parseDurationExtended(clean);
+        if (ext && !ext.isLifetime && ext.ms) {
+            return ext.ms;
+        }
+
+        const match = clean.match(/^(\d+)\s*(min|mins|minute|minutes|m|h|hr|hrs|hour|hours|d|day|days|w|week|weeks|mo|month|months|y|yr|yrs|year|years)$/);
         if (!match) return null;
 
         const val = parseInt(match[1], 10);
-        const unit = match[2] || 'd';
+        const unit = match[2];
 
         switch (unit) {
+            case 'min':
+            case 'mins':
+            case 'minute':
+            case 'minutes':
+            case 'm':
+                return val * 60 * 1000;
             case 'h':
+            case 'hr':
+            case 'hrs':
             case 'hour':
             case 'hours':
                 return val * 60 * 60 * 1000;
@@ -261,16 +275,18 @@ class PremiumManager {
             case 'week':
             case 'weeks':
                 return val * 7 * 24 * 60 * 60 * 1000;
-            case 'm':
+            case 'mo':
             case 'month':
             case 'months':
                 return val * 30 * 24 * 60 * 60 * 1000;
             case 'y':
+            case 'yr':
+            case 'yrs':
             case 'year':
             case 'years':
                 return val * 365 * 24 * 60 * 60 * 1000;
             default:
-                return val * 24 * 60 * 60 * 1000;
+                return null;
         }
     }
 
@@ -295,7 +311,7 @@ class PremiumManager {
         const plan = durationMs ? `${duration}` : 'permanent';
 
         const record = existing || this.sanitizeRecord({ guildId: id }, id);
-        record.guildName = guildName || record.guildName || 'Unknown Server';
+        record.guildName = (guildName && guildName !== 'Unknown Server') ? guildName : (record.guildName && record.guildName !== 'Unknown Server' ? record.guildName : null);
         record.premium = true;
         record.plan = plan;
         record.grantedAt = now;
@@ -348,14 +364,17 @@ class PremiumManager {
         }
 
         const durationMs = this.parseDuration(duration);
-        if (!durationMs) {
+        if (record.expiresAt === null) {
+            // Preserve existing Lifetime subscriptions — never downgrade to timed
+            record.plan = 'permanent';
+        } else if (!durationMs) {
             // Make permanent
             record.expiresAt = null;
             record.plan = 'permanent';
         } else {
             const baseTs = (record.expiresAt && record.expiresAt > Date.now()) ? record.expiresAt : Date.now();
             record.expiresAt = baseTs + durationMs;
-            record.plan = 'extended';
+            record.plan = String(duration);
         }
 
         record.history.push({
@@ -865,7 +884,7 @@ class PremiumManager {
         const items = [];
         for (const [id, rec] of this.guilds.entries()) {
             if (this.isPremiumGuild(id)) {
-                items.push({ scope: 'server', id, name: rec.guildName || id, expiresAt: rec.expiresAt, plan: rec.plan, grantedBy: rec.grantedBy });
+                items.push({ scope: 'server', id, name: (rec.guildName && rec.guildName !== 'Unknown Server') ? rec.guildName : null, expiresAt: rec.expiresAt, plan: rec.plan, grantedBy: rec.grantedBy });
             }
         }
         for (const [id, rec] of this.users.entries()) {

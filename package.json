@@ -12,6 +12,8 @@
     "lint:ui": "node scripts/lint-ui.js",
     "docs:commands": "node scripts/generate-docs.js",
     "docs:check": "node scripts/generate-docs.js --check",
+    "web:dev": "npm run dev --prefix web/client",
+    "web:build": "npm run build --prefix web/client",
     "test": "node --check index.js",
     "postinstall": "node scripts/update-ytdlp.js"
   },

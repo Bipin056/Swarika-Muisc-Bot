@@ -1,41 +1,39 @@
 /**
  * Swarika — Centralized Team & Developer Directory
  * Single Source of Truth for Team Members, Roles, Bios, and Discord Profiles.
- * 
+ *
  * Complies with Spec 26-32:
- * - Core Developer: 100000000000000001
- * - Contributor: 1029788826106859572 (Adi)
  * - Discord is PRIMARY identity (Avatar & Display Name)
  * - GitHub only shown if explicitly configured
- * - Safe caching and offline fallback to prevent rate limits or outages
+ * - Short-lived server cache + Discord event invalidation
  */
 
 class TeamManager {
     constructor() {
         this.cache = null;
         this.cacheExpiry = 0;
-        this.CACHE_TTL = 60 * 60 * 1000; // 1 Hour
+        this.CACHE_TTL = 60 * 1000; // 60 seconds short-lived cache
 
         // Canonical Team Definitions (loaded from .env OWNER_ID / OWNER_NAME + Core Team)
-        const primaryOwner = process.env.OWNER_ID || process.env.BOT_OWNER_ID || '';
+        const primaryOwner = String(process.env.OWNER_ID || process.env.BOT_OWNER_ID || '').trim();
         const defs = [];
-        if (primaryOwner) {
-            defs.push({
-                discordId: primaryOwner,
-                defaultName: process.env.OWNER_NAME || '29.xo',
-                role: 'Founder • Lead Developer',
-                description: 'Creator, lead architect, and primary operator of Swarika.',
-                discordUrl: `https://discord.com/users/${primaryOwner}`,
-                githubUrl: process.env.DEV_GITHUB_URL || 'https://github.com/Bipin056',
-                fallbackAvatar: null
-            });
-        }
+        defs.push({
+            discordId: primaryOwner || null,
+            defaultName: process.env.OWNER_NAME || '29.xo',
+            role: 'Founder • Lead Developer',
+            category: 'founder',
+            description: 'Creator, lead architect, and primary operator of Swarika.',
+            discordUrl: primaryOwner ? `https://discord.com/users/${primaryOwner}` : null,
+            githubUrl: process.env.DEV_GITHUB_URL || 'https://github.com/Bipin056',
+            fallbackAvatar: null
+        });
 
         const coreMembers = [
             {
                 discordId: '1029788826106859572',
                 defaultName: 'soloxking_77',
                 role: 'Core Team • Management & Support',
+                category: 'operations',
                 description: 'Community operations, server support, and quality assurance.',
                 discordUrl: 'https://discord.com/users/1029788826106859572',
                 githubUrl: null,
@@ -45,6 +43,7 @@ class TeamManager {
                 discordId: '1531120866577092668',
                 defaultName: 'waxxyy_01',
                 role: 'Core Team • Community & Testing',
+                category: 'operations',
                 description: 'Feature testing, community moderation, and user assistance.',
                 discordUrl: 'https://discord.com/users/1531120866577092668',
                 githubUrl: null,
@@ -61,6 +60,17 @@ class TeamManager {
     }
 
     /**
+     * Invalidate cached team profiles when a team member updates their Discord user/member data.
+     * @param {string} [userId]
+     */
+    invalidateCache(userId = null) {
+        if (!userId || this.teamDefinitions.some(d => d.discordId === String(userId))) {
+            this.cache = null;
+            this.cacheExpiry = 0;
+        }
+    }
+
+    /**
      * Resolves live Discord profile data or returns cached/fallback data.
      * @param {import('discord.js').Client} [discordClient]
      * @returns {Promise<Array<object>>}
@@ -71,54 +81,74 @@ class TeamManager {
             return this.cache;
         }
 
+        const hasLiveClient = Boolean(discordClient?.users?.fetch);
+
         const members = await Promise.race([
             Promise.all(this.teamDefinitions.map(async (def) => {
+                const isValidId = Boolean(def.discordId && /^\d{15,22}$/.test(String(def.discordId)));
                 let name = def.defaultName;
                 let username = def.defaultName;
                 let avatarUrl = def.fallbackAvatar;
 
-                if (discordClient?.users?.fetch) {
+                if (isValidId && hasLiveClient) {
                     try {
-                        const user = await discordClient.users.fetch(def.discordId);
+                        const user = await discordClient.users.fetch(def.discordId, { force: true });
                         if (user) {
                             name = user.globalName || user.displayName || user.username || def.defaultName;
-                            username = user.username;
-                            avatarUrl = user.displayAvatarURL ? user.displayAvatarURL({ dynamic: true, size: 256 }) : def.fallbackAvatar;
+                            username = user.username || def.defaultName;
+                            if (typeof user.displayAvatarURL === 'function') {
+                                // forceStatic: false returns animated .gif for a_ hashes with cache-safe hash URL
+                                avatarUrl = user.displayAvatarURL({ forceStatic: false, size: 256 });
+                            }
                         }
-                    } catch (err) {
-                        // Silent fallback to cached or static data
+                    } catch (_) {
+                        // Fall back cleanly to static metadata if Discord fetch fails
                     }
                 }
 
                 return {
+                    id: def.discordId,
                     discordId: def.discordId,
+                    needsConfig: !isValidId,
                     name,
                     displayName: name,
                     username,
+                    avatar: avatarUrl,
                     avatarUrl,
                     role: def.role,
+                    category: def.category,
                     description: def.description,
                     discordUrl: def.discordUrl,
                     githubUrl: def.githubUrl || null
                 };
             })),
             new Promise((resolve) => setTimeout(() => {
-                resolve(this.teamDefinitions.map(def => ({
-                    discordId: def.discordId,
-                    name: def.defaultName,
-                    displayName: def.defaultName,
-                    username: def.defaultName,
-                    avatarUrl: def.fallbackAvatar,
-                    role: def.role,
-                    description: def.description,
-                    discordUrl: def.discordUrl,
-                    githubUrl: def.githubUrl || null
-                })));
+                resolve(this.teamDefinitions.map(def => {
+                    const isValidId = Boolean(def.discordId && /^\d{15,22}$/.test(String(def.discordId)));
+                    return {
+                        id: def.discordId,
+                        discordId: def.discordId,
+                        needsConfig: !isValidId,
+                        name: def.defaultName,
+                        displayName: def.defaultName,
+                        username: def.defaultName,
+                        avatar: def.fallbackAvatar,
+                        avatarUrl: def.fallbackAvatar,
+                        role: def.role,
+                        category: def.category,
+                        description: def.description,
+                        discordUrl: def.discordUrl,
+                        githubUrl: def.githubUrl || null
+                    };
+                }));
             }, 3000))
         ]);
 
-        this.cache = members;
-        this.cacheExpiry = now + this.CACHE_TTL;
+        // Only cache when a live Discord client was available to avoid poisoning cache during startup
+        if (hasLiveClient) {
+            this.cache = members;
+            this.cacheExpiry = now + this.CACHE_TTL;
+        }
         return members;
     }
 }

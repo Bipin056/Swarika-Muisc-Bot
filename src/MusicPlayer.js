@@ -102,9 +102,10 @@ class MusicPlayer {
         // Player settings
         const GuildSettingsManager = require('./GuildSettingsManager');
         this.volume = GuildSettingsManager.getDefaultVolume(guild?.id);
-        this.loop = false; // false, 'track', 'queue'
+        const defaultLoop = GuildSettingsManager.getDefaultLoop(guild?.id);
+        this.loop = defaultLoop === 'off' ? false : defaultLoop; // false, 'track', 'queue'
         this.shuffle = false;
-        this.autoplay = false; // false, true, or context mode
+        this.autoplay = GuildSettingsManager.getDefaultAutoplay(guild?.id); // false, true, or context mode
         this.recentAutoplayTracks = []; // Tracks recent autoplay URLs/IDs to prevent repetition
         this.paused = false;
 

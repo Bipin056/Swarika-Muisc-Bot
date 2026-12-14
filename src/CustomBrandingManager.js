@@ -292,7 +292,16 @@ class CustomBrandingManager {
         const gId = String(guildId);
 
         // Verify Server Premium (Spec 8)
-        if (!this.entitlementManager.hasFeature(gId, 'custom_branding')) {
+        const premiumRecord = this.entitlementManager.getGuildPremium(gId);
+        const hasFeature = this.entitlementManager.hasFeature(gId, 'custom_branding');
+        console.log('[CustomBranding] Premium verification:', {
+            guildId: gId,
+            premiumStatus: Boolean(this.entitlementManager.hasGuildPremium(gId)),
+            subscriptionTier: premiumRecord?.tier || premiumRecord?.plan || 'none',
+            expiryDate: premiumRecord?.expiresAt ? new Date(premiumRecord.expiresAt).toISOString() : (premiumRecord?.active ? 'Lifetime' : 'none'),
+            verificationResult: hasFeature
+        });
+        if (!hasFeature) {
             return {
                 success: false,
                 message: 'Custom Bot Branding is a Server Premium feature. Please upgrade your server to unlock this.'

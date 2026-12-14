@@ -43,6 +43,92 @@ function formatDurationLeft(expiresAt) {
     return `${mins}m`;
 }
 
+function formatPremiumExpiryDate(expiresAt) {
+    if (!expiresAt) return 'Lifetime';
+    const ts = Number(expiresAt);
+    if (!Number.isFinite(ts) || ts <= 0) return 'Lifetime';
+    return new Date(ts).toLocaleDateString('en-GB', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+        timeZone: 'UTC'
+    });
+}
+
+async function resolveGuildDisplayName(client, guildId) {
+    const id = String(guildId || '').trim();
+    if (!id) return 'Server Not Accessible';
+    try {
+        const cached = client?.guilds?.cache?.get(id);
+        if (cached?.name) return cached.name;
+        if (typeof client?.guilds?.fetch === 'function') {
+            const fetched = await client.guilds.fetch(id).catch(() => null);
+            if (fetched?.name) return fetched.name;
+        }
+    } catch (_) {}
+    return 'Server Not Accessible';
+}
+
+async function buildActivePremiumListPayload({ client, guild, page = 1, actorId }) {
+    const allItems = PremiumManager.listAllActivePremium();
+    const perPage = 5;
+    const totalPages = Math.max(1, Math.ceil(allItems.length / perPage));
+    const currentPage = Math.max(1, Math.min(Number(page) || 1, totalPages));
+    const start = (currentPage - 1) * perPage;
+    const slice = allItems.slice(start, start + perPage);
+
+    const blocks = [];
+    for (let i = 0; i < slice.length; i++) {
+        const item = slice[i];
+        const num = String(start + i + 1).padStart(2, '0');
+        let displayName;
+        if (item.scope === 'server') {
+            const resolved = await resolveGuildDisplayName(client, item.id);
+            displayName = Formatters.escapeMarkdown(resolved, 60);
+        } else {
+            const cachedUser = client?.users?.cache?.get(item.id) || (typeof client?.users?.fetch === 'function' ? await client.users.fetch(item.id).catch(() => null) : null);
+            displayName = Formatters.escapeMarkdown(cachedUser?.username || cachedUser?.tag || `User ${item.id}`, 60);
+        }
+        const idLabel = item.scope === 'server' ? 'Server ID' : 'User ID';
+        const expiryText = formatPremiumExpiryDate(item.expiresAt);
+        blocks.push(`**${num}. ${displayName}**\n🆔 ${idLabel}: \`${item.id}\`\n⏳ Expires: ${expiryText}`);
+    }
+
+    const container = ui.createContainer(ui.uiConfig.colors.primary);
+    container.addTextDisplayComponents(ui.createHeader(ui.uiConfig.emojis.premium, 'Active Premium Subscriptions'));
+
+    const bodyText = blocks.length > 0 ? blocks.join('\n\n') : 'No active premium subscriptions.';
+    const thumb = ui.resolveThumbnail({ guild, client });
+    const section = ui.createTrackSection(bodyText, thumb);
+    if (typeof section.setThumbnailAccessory === 'function') {
+        container.addSectionComponents(section);
+    } else {
+        container.addTextDisplayComponents(section);
+    }
+
+    container.addSeparatorComponents(ui.createSeparator());
+    container.addTextDisplayComponents(new ui.TextDisplayBuilder().setContent(`📄 Page ${currentPage}/${totalPages} • ${allItems.length} Total`));
+
+    if (totalPages > 1) {
+        container.addActionRowComponents(ui.createButtonRow([
+            new ui.ButtonBuilder()
+                .setCustomId(`team_page:premium:${currentPage - 1}:${actorId}`)
+                .setLabel('Prev')
+                .setStyle(ui.ButtonStyle.Secondary)
+                .setDisabled(currentPage <= 1),
+            new ui.ButtonBuilder()
+                .setCustomId(`team_page:premium:${currentPage + 1}:${actorId}`)
+                .setLabel('Next')
+                .setStyle(ui.ButtonStyle.Secondary)
+                .setDisabled(currentPage >= totalPages)
+        ]));
+    }
+
+    container.addSeparatorComponents(ui.createSeparator());
+    container.addTextDisplayComponents(ui.createFooter());
+    return ui.buildV2Payload(container);
+}
+
 function buildPaginatedContainer({ title, emoji, items, page = 1, kind, actorId, emptyText = 'No entries found.', thumbnailUrl = null }) {
     const perPage = 10;
     const totalPages = Math.max(1, Math.ceil(items.length / perPage));
@@ -363,9 +449,10 @@ const TEAM_COMMANDS = [
         async execute(message, rawArgs, client, member) {
             const tokens = (rawArgs || '').trim().split(/\s+/).filter(Boolean);
             const rawSub = (tokens[0] || '').toLowerCase();
-            const sub = rawSub === 'check' ? 'status' : normalizeSubcommand(rawSub);
+            const normSub = normalizeSubcommand(rawSub);
+            const sub = normSub === 'check' ? 'status' : normSub;
 
-            if (!sub || !['add', 'remove', 'status', 'list', 'transfer', 'stats', 'code'].includes(sub)) {
+            if (!sub || !['add', 'remove', 'status', 'info', 'list', 'transfer', 'stats', 'code'].includes(sub)) {
                 return message.reply(ui.createStatusContainerPayload({
                     state: 'warning',
                     title: 'Premium Manager Usage',
@@ -443,19 +530,13 @@ const TEAM_COMMANDS = [
 
             if (sub === 'list') {
                 const page = parseInt(tokens[1] || '1', 10) || 1;
-                const items = PremiumManager.listAllActivePremium().map(p =>
-                    `[${p.scope.toUpperCase()}] **${p.name}** (\`${p.id}\`) • Expires: \`${formatDurationLeft(p.expiresAt)}\``
-                );
-                return message.reply(buildPaginatedContainer({
-                    title: 'Active Premium Subscriptions',
-                    emoji: ui.uiConfig.emojis.premium,
-                    items,
+                const payload = await buildActivePremiumListPayload({
+                    client,
+                    guild: message.guild,
                     page,
-                    kind: 'premium',
-                    actorId: member.id,
-                    emptyText: 'No active premium subscriptions.',
-                    thumbnailUrl: ui.resolveThumbnail({ guild: message.guild, client })
-                }));
+                    actorId: member.id
+                });
+                return message.reply(payload);
             }
 
             let scope = null;
@@ -479,7 +560,12 @@ const TEAM_COMMANDS = [
             }
 
             if (!scope) {
-                scope = client?.guilds?.cache?.has(targetId) ? 'server' : 'user';
+                const isKnownGuild = Boolean(
+                    client?.guilds?.cache?.has(targetId) ||
+                    PremiumManager.guilds.has(targetId) ||
+                    (typeof client?.guilds?.fetch === 'function' && await client.guilds.fetch(targetId).catch(() => null))
+                );
+                scope = isKnownGuild ? 'server' : 'user';
                 detectedNote = `\n-# Auto-detected scope: \`${scope}\``;
             }
 
@@ -491,30 +577,36 @@ const TEAM_COMMANDS = [
                         return message.reply(ui.createStatusContainerPayload({
                             state: 'warning',
                             title: 'Invalid Duration',
-                            message: 'Valid durations: `30m`, `12h`, `30d`, `6mo`, `1y`, or `lifetime`.'
+                            message: 'Valid durations: `30m`, `12h`, `1d`, `7d`, `14d`, `30d`, `90d`, `365d`, `6mo`, `1y`, or `lifetime`.'
                         }));
                     }
-                    const guildName = client?.guilds?.cache?.get(targetId)?.name || targetId;
+                    const resolvedName = await resolveGuildDisplayName(client, targetId);
+                    const storedGuildName = resolvedName !== 'Server Not Accessible' ? resolvedName : '';
                     return message.reply(createConfirmationPayload({
                         title: 'Confirm Server Premium Grant',
-                        message: `Grant/extend **Server Premium** for \`${targetId}\` (**${guildName}**) • Duration: \`${parsed.isLifetime ? 'Lifetime' : parsed.label}\`?${detectedNote}`,
+                        message: `Grant/extend **Server Premium** for **${Formatters.escapeMarkdown(resolvedName, 60)}** (\`${targetId}\`) • Duration: \`${parsed.isLifetime ? 'Lifetime' : parsed.label}\`?${detectedNote}`,
                         action: 'premium_add',
                         actorId: member.id,
                         targetId,
                         commandName: 'premium',
                         onConfirm: async () => {
                             const existing = PremiumManager.isPremiumGuild(targetId);
-                            const res = existing && !parsed.isLifetime
-                                ? PremiumManager.extendPremium(targetId, parsed.label, member.id)
-                                : PremiumManager.addPremium(targetId, guildName, parsed.isLifetime ? 'permanent' : parsed.label, member.id);
-                            const expText = res?.record?.expiresAt ? `<t:${Math.floor(res.record.expiresAt / 1000)}:R>` : '`Lifetime`';
-                            return `${existing ? 'Extended' : 'Granted'} Server Premium for \`${targetId}\` (**${guildName}**) • Expires: ${expText}`;
+                            const res = existing
+                                ? PremiumManager.extendPremium(targetId, parsed.isLifetime ? 'permanent' : parsed.label, member.id)
+                                : PremiumManager.addPremium(targetId, {
+                                    duration: parsed.isLifetime ? null : parsed.label,
+                                    grantedBy: member.id,
+                                    guildName: storedGuildName
+                                });
+                            const expTs = res?.record?.expiresAt;
+                            const expText = expTs ? `${formatPremiumExpiryDate(expTs)} (<t:${Math.floor(expTs / 1000)}:R>)` : '`Lifetime`';
+                            return `${existing ? 'Extended' : 'Granted'} Server Premium for **${Formatters.escapeMarkdown(resolvedName, 60)}** (\`${targetId}\`) • Expires: ${expText}`;
                         }
                     }));
                 } else {
                     const parsed = PremiumManager.parseDurationExtended(dur);
                     if (!parsed) {
-                        return message.reply(ui.createStatusContainerPayload({ state: 'warning', title: 'Invalid Duration', message: 'Valid durations: `30m`, `12h`, `30d`, `6mo`, `1y`, or `lifetime`.' }));
+                        return message.reply(ui.createStatusContainerPayload({ state: 'warning', title: 'Invalid Duration', message: 'Valid durations: `30m`, `12h`, `1d`, `7d`, `14d`, `30d`, `90d`, `365d`, `6mo`, `1y`, or `lifetime`.' }));
                     }
                     return message.reply(createConfirmationPayload({
                         title: 'Confirm User Premium Grant',
@@ -525,7 +617,8 @@ const TEAM_COMMANDS = [
                         commandName: 'premium',
                         onConfirm: async () => {
                             const res = PremiumManager.grantUserPremium(targetId, dur, member.id);
-                            const expText = res.record?.expiresAt ? `<t:${Math.floor(res.record.expiresAt / 1000)}:R>` : '`Lifetime`';
+                            const expTs = res.record?.expiresAt;
+                            const expText = expTs ? `${formatPremiumExpiryDate(expTs)} (<t:${Math.floor(expTs / 1000)}:R>)` : '`Lifetime`';
                             return `${res.extended ? 'Extended' : 'Granted'} User Premium for <@${targetId}> (\`${targetId}\`) • Expires: ${expText}`;
                         }
                     }));
@@ -554,26 +647,34 @@ const TEAM_COMMANDS = [
             if (scope === 'server') {
                 const active = PremiumManager.isPremiumGuild(targetId);
                 const rec = PremiumManager.getGuildRecord(targetId);
+                const resolvedName = await resolveGuildDisplayName(client, targetId);
+                const expDisplay = !active
+                    ? '`Inactive / Expired`'
+                    : (rec?.expiresAt ? `${formatPremiumExpiryDate(rec.expiresAt)} (<t:${Math.floor(rec.expiresAt / 1000)}:R>)` : '`Lifetime`');
                 return message.reply(ui.createStatusContainerPayload({
                     state: 'info',
                     emoji: ui.uiConfig.emojis.premium,
                     title: 'Server Premium Status',
                     message: [
-                        `**Server:** \`${targetId}\` • **Status:** ${active ? '✅ Active' : '⚪ Inactive'}`,
-                        `**Expires:** ${rec?.expiresAt ? `<t:${Math.floor(rec.expiresAt / 1000)}:F> (\`${formatDurationLeft(rec.expiresAt)}\`)` : '`Lifetime / N/A`'}`,
+                        `**Server:** ${Formatters.escapeMarkdown(resolvedName, 60)} (\`${targetId}\`)`,
+                        `**Status:** ${active ? '✅ Active' : '⚪ Inactive'}`,
+                        `**Expires:** ${expDisplay}`,
                         `**Granted by:** ${rec?.grantedBy ? `<@${rec.grantedBy}>` : '`N/A`'}${detectedNote}`
                     ].join('\n')
                 }));
             } else {
                 const active = PremiumManager.isPremiumUser(targetId);
                 const rec = PremiumManager.getUserRecord(targetId);
+                const expDisplay = !active
+                    ? '`Inactive / Expired`'
+                    : (rec?.expiresAt ? `${formatPremiumExpiryDate(rec.expiresAt)} (<t:${Math.floor(rec.expiresAt / 1000)}:R>)` : '`Lifetime`');
                 return message.reply(ui.createStatusContainerPayload({
                     state: 'info',
                     emoji: ui.uiConfig.emojis.premium,
                     title: 'User Premium Status',
                     message: [
                         `**User:** <@${targetId}> (\`${targetId}\`) • **Status:** ${active ? '✅ Active' : '⚪ Inactive'}`,
-                        `**Expires:** ${rec?.expiresAt ? `<t:${Math.floor(rec.expiresAt / 1000)}:F> (\`${formatDurationLeft(rec.expiresAt)}\`)` : '`Lifetime / N/A`'}`,
+                        `**Expires:** ${expDisplay}`,
                         `**Granted by:** ${rec?.grantedBy ? `<@${rec.grantedBy}>` : '`N/A`'}${detectedNote}`
                     ].join('\n')
                 }));
@@ -2278,8 +2379,13 @@ async function handleTeamCommandInteraction(interaction, client) {
             title = 'Bot Staff Directory'; emoji = '🛡️';
             items = access.listStaff().map(s => `<@${s.userId}> (\`${s.userId}\`) • Added by <@${s.addedBy}> on \`${new Date(s.addedAt).toISOString().slice(0, 10)}\``);
         } else if (kind === 'premium') {
-            title = 'Active Premium Subscriptions'; emoji = ui.uiConfig.emojis.premium;
-            items = PremiumManager.listAllActivePremium().map(p => `[${p.scope.toUpperCase()}] **${p.name}** (\`${p.id}\`) • Expires: \`${formatDurationLeft(p.expiresAt)}\``);
+            const payload = await buildActivePremiumListPayload({
+                client,
+                guild: interaction.guild,
+                page,
+                actorId
+            });
+            return interaction.update(payload);
         } else if (kind === 'blacklist') {
             title = 'Blacklist Directory'; emoji = '⛔';
             items = botState.listBlacklist().map(b => `[${b.type.toUpperCase()}] \`${b.id}\` • ${Formatters.escapeMarkdown(b.reason, 50)} • By <@${b.addedBy}> (\`${new Date(b.addedAt).toISOString().slice(0, 10)}\`)`);

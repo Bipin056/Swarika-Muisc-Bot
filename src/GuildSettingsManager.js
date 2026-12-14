@@ -61,18 +61,49 @@ class GuildSettingsManager {
     getSettings(guildId) {
         const defaultPrefix = process.env.DEFAULT_PREFIX || '.';
         const defaultVol = Number(config.bot?.defaultVolume) || 100;
+        const defaults = {
+            prefix: defaultPrefix,
+            defaultVolume: defaultVol,
+            announceChannelId: null,
+            allowedChannels: [],
+            restrictedChannels: [],
+            defaultAutoplay: false,
+            defaultLoop: 'off'
+        };
         if (!guildId) {
-            return { prefix: defaultPrefix, defaultVolume: defaultVol, announceChannelId: null };
+            return { ...defaults };
         }
         const key = String(guildId);
         if (!this.cache.has(key)) {
-            this.cache.set(key, {
-                prefix: defaultPrefix,
-                defaultVolume: defaultVol,
-                announceChannelId: null
-            });
+            this.cache.set(key, { ...defaults });
         }
-        return this.cache.get(key);
+        const stored = this.cache.get(key) || {};
+        // Merge read-time defaults without rewriting legacy records on startup
+        return {
+            prefix: typeof stored.prefix === 'string' && stored.prefix.trim() ? stored.prefix : defaults.prefix,
+            defaultVolume: Number.isFinite(Number(stored.defaultVolume)) ? Math.max(0, Math.min(100, Math.round(Number(stored.defaultVolume)))) : defaults.defaultVolume,
+            announceChannelId: stored.announceChannelId ? String(stored.announceChannelId) : null,
+            allowedChannels: Array.isArray(stored.allowedChannels) ? stored.allowedChannels.map(String) : [],
+            restrictedChannels: Array.isArray(stored.restrictedChannels) ? stored.restrictedChannels.map(String) : [],
+            defaultAutoplay: typeof stored.defaultAutoplay === 'boolean' ? stored.defaultAutoplay : defaults.defaultAutoplay,
+            defaultLoop: ['off', 'track', 'queue'].includes(stored.defaultLoop) ? stored.defaultLoop : defaults.defaultLoop
+        };
+    }
+
+    static normalizeChannelIds(channelIds) {
+        if (!Array.isArray(channelIds)) return null;
+        const unique = [];
+        const seen = new Set();
+        for (const raw of channelIds) {
+            const id = String(raw || '').trim();
+            if (!/^\d{15,22}$/.test(id)) return null;
+            if (!seen.has(id)) {
+                seen.add(id);
+                unique.push(id);
+            }
+        }
+        if (unique.length > 50) return null;
+        return unique;
     }
 
     getPrefix(guildId) {
@@ -112,11 +143,76 @@ class GuildSettingsManager {
 
     setAnnounceChannelId(guildId, channelId) {
         if (!guildId) return null;
+        const clean = channelId === null || channelId === '' ? null : String(channelId).trim();
+        if (clean !== null && !/^\d{15,22}$/.test(clean)) return undefined;
         const s = this.getSettings(guildId);
-        s.announceChannelId = channelId ? String(channelId) : null;
+        s.announceChannelId = clean;
         this.cache.set(String(guildId), s);
         this.save();
         return s.announceChannelId;
+    }
+
+    getAllowedChannels(guildId) {
+        return this.getSettings(guildId).allowedChannels;
+    }
+
+    setAllowedChannels(guildId, channelIds) {
+        if (!guildId) return null;
+        const normalized = GuildSettingsManager.normalizeChannelIds(channelIds);
+        if (!normalized) return null;
+        const s = this.getSettings(guildId);
+        s.allowedChannels = normalized;
+        // Keep allowedChannels and restrictedChannels disjoint
+        const allowedSet = new Set(normalized);
+        s.restrictedChannels = s.restrictedChannels.filter(id => !allowedSet.has(id));
+        this.cache.set(String(guildId), s);
+        this.save();
+        return s.allowedChannels;
+    }
+
+    getRestrictedChannels(guildId) {
+        return this.getSettings(guildId).restrictedChannels;
+    }
+
+    setRestrictedChannels(guildId, channelIds) {
+        if (!guildId) return null;
+        const normalized = GuildSettingsManager.normalizeChannelIds(channelIds);
+        if (!normalized) return null;
+        const s = this.getSettings(guildId);
+        s.restrictedChannels = normalized;
+        // Keep allowedChannels and restrictedChannels disjoint
+        const restrictedSet = new Set(normalized);
+        s.allowedChannels = s.allowedChannels.filter(id => !restrictedSet.has(id));
+        this.cache.set(String(guildId), s);
+        this.save();
+        return s.restrictedChannels;
+    }
+
+    getDefaultAutoplay(guildId) {
+        return Boolean(this.getSettings(guildId).defaultAutoplay);
+    }
+
+    setDefaultAutoplay(guildId, enabled) {
+        if (!guildId) return null;
+        const s = this.getSettings(guildId);
+        s.defaultAutoplay = Boolean(enabled);
+        this.cache.set(String(guildId), s);
+        this.save();
+        return s.defaultAutoplay;
+    }
+
+    getDefaultLoop(guildId) {
+        return this.getSettings(guildId).defaultLoop;
+    }
+
+    setDefaultLoop(guildId, mode) {
+        if (!guildId) return null;
+        if (!['off', 'track', 'queue'].includes(mode)) return null;
+        const s = this.getSettings(guildId);
+        s.defaultLoop = mode;
+        this.cache.set(String(guildId), s);
+        this.save();
+        return s.defaultLoop;
     }
 }
 
